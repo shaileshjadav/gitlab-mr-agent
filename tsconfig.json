@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",                // Specifies the output JavaScript version
+    "module": "NodeNext",              // Defines the module generation system
+    "moduleResolution": "NodeNext",    // Tells TypeScript how to look up modules
+    "outDir": "./dist",                // Redirects compiled output files to a directory
+    "rootDir": "./src",                // Specifies the root folder of source files
+    "strict": true,                    // Enables all strict type-checking options
+    "esModuleInterop": true,           // Ensures compatibility with CommonJS modules
+    "skipLibCheck": true               // Skips type checking of all declaration files (.d.ts)
+  },
+  "include": ["src/**/*", "src/index.ts"],
+  "exclude": ["node_modules", "**/*.spec.ts"]
+}
