@@ -1,152 +1,34 @@
-import { Agent, run, setDefaultOpenAIClient } from "@openai/agents";
-import OpenAI from "openai";
-import * as dotenv from "dotenv";
 import fs from "fs/promises";
-import parseDiff, { Chunk } from "parse-diff";
-import { search } from "./indexer/qdrant.js";
-dotenv.config();
+import parseDiff from "parse-diff";
+import { run } from "@openai/agents";
+import { reviewAgent } from "./config/agent.js";
+import {
+  buildDiffQuery,
+  diffParts,
+  fileNameOf,
+  isGenerated,
+  statusOf,
+} from "./diff/hunks.js";
+import { retrieveContext } from "./review/context.js";
+import { reviewPrompt } from "./review/prompt.js";
+import { buildReport, findingsOf } from "./review/report.js";
+import { mapWithConcurrency } from "./util/concurrency.js";
 
-interface SearchMatch {
-  id: string | number;
-  score: number;
-  payload?: Record<string, unknown> | null;
-}
-
-const results: Record<string, SearchMatch[]> = {};
-
-const customOpenAIClient = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: process.env.OPENAI_BASE_URL,
-});
-
-// Pass the custom client instance to the Agents SDK
-setDefaultOpenAIClient(customOpenAIClient);
-
-function buildContext(matches: SearchMatch[]): string {
-  return matches
-    .map((match, index) => {
-      const payload = (match.payload ?? {}) as {
-        target_path?: string;
-        content?: string;
-      };
-
-      // The indexer stores one path field: `src/x/y.js` for a file page,
-      // `src/x/y.js::someFunction` for a symbol page
-      const [file, symbol] = (payload.target_path ?? "").split("::");
-
-      return `
-## Match ${index + 1}
-Score: ${match.score.toFixed(3)}
-File: ${file || "Unknown"}
-Symbol: ${symbol ?? "Unknown"}
-
-\`\`\`md
-${payload.content ?? ""}
-\`\`\`
-`;
-    })
-    .join("\n");
-}
-
-function buildDiffQuery(chunks: Chunk[]) {
-  return chunks
-    .flatMap((chunk) => chunk.changes)
-    .filter((change) => change.type === "add" || change.type === "del")
-    .map((change) => change.content.replace(/^[-+]/, "").trim())
-    .filter(Boolean)
-    .join("\n");
-}
-
-// Machine-generated files carry no review signal but dominate the byte count
-const SKIP_PATTERNS = [
-  /(^|\/)package-lock\.json$/,
-  /(^|\/)yarn\.lock$/,
-  /(^|\/)pnpm-lock\.yaml$/,
-  /\.min\.(js|css)$/,
-  /(^|\/)(dist|build)\//,
-];
-
-const DIFF_CHAR_BUDGET = 24_000; // ~6k tokens of diff per call
+const DIFF_FILE = "output.diff";
+const OUT_FILE = "review.md";
 const CONCURRENCY = 4; // the endpoint handles a few at once; higher just queues
 
-/** The real diff text for one hunk, markers intact — unlike buildDiffQuery, which strips them for embedding */
-function renderHunk(chunk: Chunk) {
-  return [chunk.content, ...chunk.changes.map((c) => c.content)].join("\n");
-}
-
-/** Whole hunks grouped under the budget, cutting mid-hunk only when one hunk is itself too big */
-function diffParts(chunks: Chunk[]) {
-  const parts: string[] = [];
-  let current: string[] = [];
-  let size = 0;
-
-  const flush = () => {
-    if (current.length === 0) return;
-    parts.push(current.join("\n"));
-    current = [];
-    size = 0;
-  };
-
-  for (const chunk of chunks) {
-    const text = renderHunk(chunk);
-
-    if (text.length > DIFF_CHAR_BUDGET) {
-      flush();
-      for (let i = 0; i < text.length; i += DIFF_CHAR_BUDGET) {
-        parts.push(text.slice(i, i + DIFF_CHAR_BUDGET));
-      }
-      continue;
-    }
-
-    if (size + text.length > DIFF_CHAR_BUDGET) flush();
-    current.push(text);
-    size += text.length;
-  }
-  flush();
-
-  return parts;
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++;
-        out[i] = await fn(items[i]!, i);
-      }
-    }),
-  );
-
-  return out;
-}
-
-const agent = new Agent({
-  name: "Code reviewer",
-  instructions:
-    "You are a code reviewer AI agent for the any codebase for our organization we are using gitlab. " +
-    "You are given needful changes or context do review changes and give needful comments of merge request.",
-  // tools: [vectorSearch] from ./tools/vectorSearch.js — not wired up yet
-  model: process.env.LLM_MODEL,
-});
-
-const patch = await fs.readFile("output.diff", "utf8");
-const files = parseDiff(patch);
+const files = parseDiff(await fs.readFile(DIFF_FILE, "utf8"));
 
 // One prompt per file — or per part, for the few files too big to send whole
 const jobs: { fileName: string; label: string; prompt: string }[] = [];
+const reviewedFiles = new Set<string>();
 
 for (const file of files) {
-  const fileName =
-    file.to && file.to !== "/dev/null" ? file.to : (file.from ?? "");
-  if (!fileName || fileName === "/dev/null") continue;
-  if (SKIP_PATTERNS.some((re) => re.test(fileName))) {
+  const fileName = fileNameOf(file);
+  if (!fileName) continue;
+
+  if (isGenerated(fileName)) {
     console.log(`${fileName}: skipped (generated)`);
     continue;
   }
@@ -154,24 +36,13 @@ for (const file of files) {
   const query = buildDiffQuery(file.chunks);
   if (!query) continue;
 
-  // The path lives in `target_path`, and `match.text` (not `value`) also reaches
-  // that file's `path::symbol` symbol_spotlight pages
-  const filter = {
-    must: [{ key: "target_path", match: { text: fileName } }],
-  };
-
-  // Only part of the repo has wiki pages, so fall back to an unfiltered search
-  const scoped = await search(query, 10, filter);
-  const matches = scoped.length > 0 ? scoped : await search(query, 5);
-  results[fileName] = matches;
-
-  const context = buildContext(matches);
-  const status = file.new ? "added" : file.deleted ? "deleted" : "modified";
+  const context = await retrieveContext(fileName, query);
   const parts = diffParts(file.chunks);
+  reviewedFiles.add(fileName);
 
   console.log(
-    `${fileName}: ${file.chunks.length} hunks, ${matches.length} matches` +
-      (scoped.length === 0 ? " (unscoped fallback)" : "") +
+    `${fileName}: ${file.chunks.length} hunks, ${context.matches.length} matches` +
+      (context.scoped ? "" : " (unscoped fallback)") +
       (parts.length > 1 ? `, split into ${parts.length} parts` : ""),
   );
 
@@ -181,64 +52,44 @@ for (const file of files) {
     jobs.push({
       fileName,
       label,
-      prompt: [
-        "Review this one file from a merge request.",
-        "",
-        `File: ${fileName}${label} — ${status}, +${file.additions}/-${file.deletions}`,
-        "",
-        "Documentation indexed for this file, for context only — do not review it:",
-        context,
-        "",
-        "Diff — these are the lines to review:",
-        "```diff",
-        part,
-        "```",
-        "",
-        "Report only concrete problems: bugs, missing error handling, security issues,",
-        "breaking API changes, missing validation. Each one as:",
-        "`line reference — problem — suggested fix`. Skip style nits.",
-        "If the change looks correct, reply exactly: LGTM",
-      ].join("\n"),
+      prompt: reviewPrompt({
+        fileName,
+        label,
+        status: statusOf(file),
+        additions: file.additions,
+        deletions: file.deletions,
+        context: context.text,
+        diff: part,
+      }),
     });
   });
 }
 
-console.log(
-  `\n${jobs.length} prompts over ${Object.keys(results).length} files\n`,
-);
+console.log(`\n${jobs.length} prompts over ${reviewedFiles.size} files\n`);
 
 const reviews = await mapWithConcurrency(jobs, CONCURRENCY, async (job, i) => {
+  const progress = `[${i + 1}/${jobs.length}] ${job.fileName}${job.label}`;
+
   try {
-    const result = await run(agent, job.prompt);
+    const result = await run(reviewAgent, job.prompt);
     const body = (result.finalOutput ?? "").trim();
-    console.log(
-      `[${i + 1}/${jobs.length}] ${job.fileName}${job.label} — ${body === "LGTM" ? "LGTM" : "comments"}`,
-    );
+    console.log(`${progress} — ${body === "LGTM" ? "LGTM" : "comments"}`);
     return { ...job, body };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.log(
-      `[${i + 1}/${jobs.length}] ${job.fileName}${job.label} — failed: ${message}`,
-    );
+    console.log(`${progress} — failed: ${message}`);
     return { ...job, body: `_Review failed: ${message}_` };
   }
 });
 
-const findings = reviews.filter((r) => r.body && r.body !== "LGTM");
+const findings = findingsOf(reviews);
 
 await fs.writeFile(
-  "review.md",
-  [
-    "# Merge request review",
-    "",
-    `Reviewed ${jobs.length} prompts over ${Object.keys(results).length} files, ${findings.length} with comments.`,
-    "",
-    ...findings.map((r) => `## ${r.fileName}${r.label}\n\n${r.body}\n`),
-  ].join("\n"),
+  OUT_FILE,
+  buildReport(findings, jobs.length, reviewedFiles.size),
   "utf8",
 );
 
 console.log(
-  `\nwrote review.md — ${findings.length}/${jobs.length} have comments`,
+  `\nwrote ${OUT_FILE} — ${findings.length}/${jobs.length} have comments`,
 );
-
