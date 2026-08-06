@@ -1,0 +1,428 @@
+diff --git a/docGenerator/socket/asyncapiDefinition.yml b/docGenerator/socket/asyncapiDefinition.yml
+index afc5e91c..c4eb16c3 100644
+--- a/docGenerator/socket/asyncapiDefinition.yml
++++ b/docGenerator/socket/asyncapiDefinition.yml
+@@ -114,3 +114,13 @@ channels:
+     $ref: './channels/channelItems.json#/folderDeleted'
+   FolderRestored:
+     $ref: './channels/channelItems.json#/folderRestored'
++  FolderInvitationAccepted:
++    $ref: './channels/channelItems.json#/folderInvitationAccepted'  
++  FolderNruInvitationRevoked:
++    $ref: './channels/channelItems.json#/folderNruInvitationRevoked'
++  FolderNruInvitationRoleChanged:
++    $ref: './channels/channelItems.json#/folderNruInvitationRoleChanged'
++  FolderRuInvitationRevoked:
++    $ref: './channels/channelItems.json#/folderRuInvitationRevoked'
++  folderRuInvitationRoleChanged:
++    $ref: './channels/channelItems.json#/folderRuInvitationRoleChanged'
+diff --git a/docGenerator/socket/channels/channelItems.json b/docGenerator/socket/channels/channelItems.json
+index 2c9aafda..95688766 100644
+--- a/docGenerator/socket/channels/channelItems.json
++++ b/docGenerator/socket/channels/channelItems.json
+@@ -327,5 +327,35 @@
+     "subscribe": {
+       "$ref": "./project/subscriber/operation.json#/folderRestored"
+     }
++  },
++  "folderInvitationAccepted": {
++    "description": "Must see: [Purpose and contract](../socket-event-contract/FolderInvitationAccepted.txt)",
++    "subscribe": {
++      "$ref": "./project/subscriber/operation.json#/folderInvitationAccepted"
++    }
++  },
++  "folderNruInvitationRevoked": {
++    "description": "Must see: [Purpose and contract](../socket-event-contract/FolderNruInvitationRevoked.txt)",
++    "subscribe": {
++      "$ref": "./project/subscriber/operation.json#/folderNruInvitationRevoked"
++    }
++  },
++  "folderNruInvitationRoleChanged": {
++    "description": "Must see: [Purpose and contract](../socket-event-contract/FolderNruInvitationRoleChanged.txt)",
++    "subscribe": {
++      "$ref": "./project/subscriber/operation.json#/folderNruInvitationRoleChanged"
++    }
++  },
++  "folderRuInvitationRevoked": {
++    "description": "Must see: [Purpose and contract](../socket-event-contract/FolderRuInvitationRevoked.txt)",
++    "subscribe": {
++      "$ref": "./project/subscriber/operation.json#/folderInvitationAccepted"
++    }
++  },
++  "folderRuInvitationRoleChanged": {
++    "description": "Must see: [Purpose and contract](../socket-event-contract/FolderRuInvitationRoleChanged.txt)",
++    "subscribe": {
++      "$ref": "./project/subscriber/operation.json#/folderRuInvitationRoleChanged"
++    }
+   }
+ }
+diff --git a/docGenerator/socket/channels/project/subscriber/operation.json b/docGenerator/socket/channels/project/subscriber/operation.json
+index 815cbc2c..1275d0f1 100644
+--- a/docGenerator/socket/channels/project/subscriber/operation.json
++++ b/docGenerator/socket/channels/project/subscriber/operation.json
+@@ -265,5 +265,35 @@
+     "tags": [{
+       "name": "folder"
+     }]
++  },
++  "folderInvitationAccepted": {
++    "summary": "folderInvitationAccepted",
++    "tags": [{
++      "name": "folder"
++    }]
++  },
++  "folderNruInvitationRevoked": {
++    "summary": "folderNruInvitationRevoked",
++    "tags": [{
++      "name": "folder"
++    }]
++  },
++  "folderNruInvitationRoleChanged": {
++    "summary": "folderNruInvitationRoleChanged",
++    "tags": [{
++      "name": "folder"
++    }]
++  },
++  "folderRuInvitationRevoked": {
++    "summary": "folderRuInvitationRevoked",
++    "tags": [{
++      "name": "folder"
++    }]
++  },
++  "folderRuInvitationRoleChanged": {
++    "summary": "folderRuInvitationRoleChanged",
++    "tags": [{
++      "name": "folder"
++    }]
+   }
+ }
+diff --git a/src/components/folder/WsEventEmitter/events/folderInvitationAccepted.js b/src/components/folder/WsEventEmitter/events/folderInvitationAccepted.js
+new file mode 100644
+index 00000000..1a91dacf
+--- /dev/null
++++ b/src/components/folder/WsEventEmitter/events/folderInvitationAccepted.js
+@@ -0,0 +1,70 @@
++const userRoom = require('../rooms/userRoom');
++const folderRoom = require('../rooms/folderRoom');
++
++const constant = require('../../../../constant');
++const helper = require('../../../../utils/helpers');
++
++const eventName = constant.SocketEventName.FOLDER_INVITATION_ACCEPTED;
++
++const folderInvitationAccepted = {
++  emit: async (currentUserId, folderId) => {
++    try {
++      /*
++      - PWS root:
++        - Add:
++          - Room:
++            - `User:${userId}`
++              - Sections to be updated in real-time:
++                - Whenever a new folder gets created on PWS root then a new folder-card should be added in the list of folders on PWS root.
++              - Event, affected section and operation:
++                - `${SocketEventName.FOLDER_INVITATION_ACCEPTED}|${AffectedSection.FOLDERS}|${Operation.ADD}`
++              - Receivers:
++                - The user who created the folder.
++                  - Owner of PWS in case when folder gets created on PWS root to add a new folder-card in the list of folders on PWS root.
++              - EventBody:
++                {
++                  folderId: "782895635224297473",
++                }
++              - Get folder data using the "folderId" received in the EventBody and the userId of the logged-in user.
++                - API to be called:
++                  - [get] `/folders/{folderId}` - Get folder details.
++      */
++      userRoom.pwsRootFolders.add(currentUserId /* PWS root space owner Id. */, eventName, { folderId });
++
++      /*
++      - The "Share Folder" model and the "Recent collaborators" section on Folder Info section in right panel displaying Folder details of the respective Folder on the Folder List page and Folder Info section in right panel displaying Folder details of the respective Folder Invitation on the Folder Invitation List page:
++        - Add:
++          - Room:
++            - `Folder:${folderId}`
++              - Sections to be updated in real-time:
++                - To convert the invitee to collaborator in the list of invitees and collaborators in the "Share folder" model and in the "Recent collaborators" section.
++              - Event, affected section and operation:
++                - `${SocketEventName.FOLDER_INVITATION_ACCEPTED}|${AffectedSection.COLLABORATORS}|${Operation.ADD}`
++              - Receivers:
++                - No specific receiver user. The event would be received in the folder-room of the respective folderId. In case of 'folderInvitationAccepted', all the latest collaborators and invitees (i.e. the registered user invitees) of the respective folder.
++              - EventBody:
++                {
++                  folderId: "782895635224297473",
++                }
++              - For all the latest collaborators:
++                - Use following API to update folder Info section in right panel displaying folder details of the respective folder on the folder List page:
++                  - Get folder data using the "folderId" received in the EventBody and the userId of the logged-in user.
++                    - API to be called:
++                      - [get] `/folders/{folderId}` - Get folder details.
++                - Use following APIs to update the list of collaborators, invitees (i.e. the registered user invitees), and NRU-invitees (i.e. the non-registered user invitees) in the "Share folder" model
++                  - [get] `/folders/{folderId}/collaborators` - Get collaborators of particular folder.
++                  - [get] `/folders/{folderId}/invitees` - Get pending invitees of given folder.
++                  - [get] `/folders/{folderId}/nru-invitees` - Get pending non-registered invitees for a folder.
++              - For all the latest invitees, use following API to update folder Info section in right panel displaying folder details of the respective folder Invitation on the folder Invitation List page:
++                - Get invitational-folder data using the "folderId" received in the EventBody and the userId of the logged-in user.
++                  - API to be called:
++                    - [get] `/folders/{folderId}/invitational-folder` - Get folder details to be displayed to invited user when he/she will open and see the invitation.
++      */
++      folderRoom.folderCollaborators.add(folderId, eventName, { folderId });
++    } catch (error) {
++      helper.logError(error, helper.getWsEventEmissionGenericErrMsg(eventName));
++    }
++  },
++};
++
++module.exports = folderInvitationAccepted;
+diff --git a/src/components/folder/WsEventEmitter/events/folderNruInvitationRevoked.js b/src/components/folder/WsEventEmitter/events/folderNruInvitationRevoked.js
+new file mode 100644
+index 00000000..b0386dcc
+--- /dev/null
++++ b/src/components/folder/WsEventEmitter/events/folderNruInvitationRevoked.js
+@@ -0,0 +1,35 @@
++const folderRoom = require('../rooms/folderRoom');
++
++const constant = require('../../../../constant');
++const helper = require('../../../../utils/helpers');
++
++const eventName = constant.SocketEventName.FOLDER_NRU_INVITATION_REVOKED;
++
++const folderNruInvitationRevoked = {
++  emit: async (invitationId, folderId) => {
++    try {
++      /*
++      - The "Share folder" model of the respective folder:
++        - Remove:
++          - Room:
++            - `folder:${folderId}`
++              - Sections to be updated in real-time:
++                - Remove the non-registered user invitee whose folder collaboration invitation has been revoked from the list of invitees and collaborators in the "Share folder" model.
++              - Event, affected section and operation:
++                - `${SocketEventName.FOLDER_NRU_INVITATION_REVOKED}|${AffectedSection.COLLABORATORS}|${Operation.REMOVE}`
++              - Receivers:
++                - No specific receiver user. The event would be received in the folder-room of the respective folderId. In case of 'folderNruInvitationRevoked', all the latest collaborators of the respective folder.
++              - EventBody:
++                {
++                  folderId: "782895635224297473",
++                  invitationId: '12345', // Invitation Id in case of the non-registered user invitee whose folder collaboration invitation has been revoked.
++                }
++      */
++      folderRoom.folderCollaborators.remove(folderId, eventName, { folderId, invitationId });
++    } catch (error) {
++      helper.logError(error, helper.getWsEventEmissionGenericErrMsg(eventName));
++    }
++  },
++};
++
++module.exports = folderNruInvitationRevoked;
+diff --git a/src/components/folder/WsEventEmitter/events/folderNruInvitationRoleChanged.js b/src/components/folder/WsEventEmitter/events/folderNruInvitationRoleChanged.js
+new file mode 100644
+index 00000000..9966475b
+--- /dev/null
++++ b/src/components/folder/WsEventEmitter/events/folderNruInvitationRoleChanged.js
+@@ -0,0 +1,36 @@
++const folderRoom = require('../rooms/folderRoom');
++
++const constant = require('../../../../constant');
++const helper = require('../../../../utils/helpers');
++
++const eventName = constant.SocketEventName.FOLDER_NRU_INVITATION_ROLE_CHANGED;
++
++const folderNruInvitationRoleChanged = {
++  emit: async (folderId, invitationId, roleCode) => {
++    try {
++      /*
++      - The "Share folder" model of the respective folder:
++        - Update:
++          - Room:
++            - `folder:${folderId}`
++              - Sections to be updated in real-time:
++                - Update the role of a non-registered user invitee for the respective folder collaboration invitation in the list of invitees and collaborators in the "Share folder" model.
++              - Event, affected section and operation:
++                - `${SocketEventName.FOLDER_NRU_INVITATION_ROLE_CHANGED}|${AffectedSection.COLLABORATORS}|${Operation.UPDATE}`
++              - Receivers:
++                - No specific receiver user. The event would be received in the folder-room of the respective folderId. In case of 'folderNruInvitationRoleChanged', all the latest collaborators of the respective folder.
++              - EventBody:
++                {
++                  folderId: "782895635224297473",
++                  invitationId: '12345', // Invitation Id in case of the non-registered user invitee whose role has changed for a folder collaboration invitation.
++                  roleCode: 'editor'
++                }
++      */
++      folderRoom.folderCollaborators.update(folderId, eventName, { folderId, invitationId, roleCode });
++    } catch (error) {
++      helper.logError(error, helper.getWsEventEmissionGenericErrMsg(eventName));
++    }
++  },
++};
++
++module.exports = folderNruInvitationRoleChanged;
+diff --git a/src/components/folder/WsEventEmitter/events/folderRuInvitationRevoked.js b/src/components/folder/WsEventEmitter/events/folderRuInvitationRevoked.js
+new file mode 100644
+index 00000000..c5916c6f
+--- /dev/null
++++ b/src/components/folder/WsEventEmitter/events/folderRuInvitationRevoked.js
+@@ -0,0 +1,35 @@
++const folderRoom = require('../rooms/folderRoom');
++
++const constant = require('../../../../constant');
++const helper = require('../../../../utils/helpers');
++
++const eventName = constant.SocketEventName.FOLDER_RU_INVITATION_REVOKED;
++
++const folderRuInvitationRevoked = {
++  emit: async (inviteeId, folderId) => {
++    try {
++    /*
++    - The "Share folder" model of the respective folder:
++        - Remove:
++        - Room:
++            - `folder:${folderId}`
++            - Sections to be updated in real-time:
++                - Remove the registered user invitee whose folder collaboration invitation has been revoked from the list of invitees and collaborators in the "Share folder" model.
++            - Event, affected section and operation:
++                - `${SocketEventName.FOLDER_RU_INVITATION_REVOKED}|${AffectedSection.COLLABORATORS}|${Operation.REMOVE}`
++            - Receivers:
++                - No specific receiver user. The event would be received in the folder-room of the respective folderId. In case of 'folderRuInvitationRevoked', all the latest collaborators of the respective folder.
++            - EventBody:
++            {
++                folderId: "782895635224297473",
++                inviteeId: '12345', // Id of the registered user invitee whose folder collaboration invitation has been revoked.
++            }
++      */
++      folderRoom.folderCollaborators.remove(folderId, eventName, { folderId, inviteeId });
++    } catch (error) {
++      helper.logError(error, helper.getWsEventEmissionGenericErrMsg(eventName));
++    }
++  },
++};
++
++module.exports = folderRuInvitationRevoked;
+diff --git a/src/components/folder/WsEventEmitter/events/folderRuInvitationRoleChanged.js b/src/components/folder/WsEventEmitter/events/folderRuInvitationRoleChanged.js
+new file mode 100644
+index 00000000..bfad4c86
+--- /dev/null
++++ b/src/components/folder/WsEventEmitter/events/folderRuInvitationRoleChanged.js
+@@ -0,0 +1,36 @@
++const folderRoom = require('../rooms/folderRoom');
++
++const constant = require('../../../../constant');
++const helper = require('../../../../utils/helpers');
++
++const eventName = constant.SocketEventName.FOLDER_RU_INVITATION_ROLE_CHANGED;
++
++const folderRuInvitationRoleChanged = {
++  emit: async (folderId, inviteeId, roleCode) => {
++    try {
++    /*
++        - The "Share folder" model of the respective folder:
++        - Update:
++            - Room:
++            - `folder:${folderId}`
++                - Sections to be updated in real-time:
++                - Update the role of a registered user invitee for the respective folder collaboration invitation in the list of invitees and collaborators in the "Share project" model.
++                - Event, affected section and operation:
++                - `${SocketEventName.FOLDER_RU_INVITATION_ROLE_CHANGED}|${AffectedSection.COLLABORATORS}|${Operation.UPDATE}`
++                - Receivers:
++                - No specific receiver user. The event would be received in the folder-room of the respective folderId. In case of 'folderRuInvitationRoleChanged', all the latest collaborators of the respective project.
++                - EventBody:
++                {
++                    folder: "782895635224297473",
++                    inviteeId: '12345', // Id of the registered user invitee whose role has changed for a folder collaboration invitation.
++                    roleCode: 'editor'
++                }
++    */
++      folderRoom.folderCollaborators.update(folderId, eventName, { folderId, inviteeId, roleCode });
++    } catch (error) {
++      helper.logError(error, helper.getWsEventEmissionGenericErrMsg(eventName));
++    }
++  },
++};
++
++module.exports = folderRuInvitationRoleChanged;
+diff --git a/src/components/folder/WsEventEmitter/index.js b/src/components/folder/WsEventEmitter/index.js
+index c06c5ba6..745d43d9 100644
+--- a/src/components/folder/WsEventEmitter/index.js
++++ b/src/components/folder/WsEventEmitter/index.js
+@@ -8,6 +8,11 @@ const folderMoved = require('./events/folderMoved');
+ const folderRestored = require('./events/folderRestored');
+ const folderDeleted = require('./events/folderDeleted');
+ const folderAllInvitationAccepted = require('./events/folderAllInvitationAccepted');
++const folderInvitationAccepted = require('./events/folderInvitationAccepted');
++const folderRuInvitationRoleChanged = require('./events/folderRuInvitationRoleChanged');
++const folderRuInvitationRevoked = require('./events/folderRuInvitationRevoked');
++const folderNruInvitationRevoked = require('./events/folderNruInvitationRevoked');
++const folderNruInvitationRoleChanged = require('./events/folderNruInvitationRoleChanged');
+ 
+ const WsEventEmitter = {
+   folderCreated,
+@@ -20,6 +25,11 @@ const WsEventEmitter = {
+   folderDeleted,
+   folderRestored,
+   folderAllInvitationAccepted,
++  folderInvitationAccepted,
++  folderRuInvitationRoleChanged,
++  folderRuInvitationRevoked,
++  folderNruInvitationRevoked,
++  folderNruInvitationRoleChanged,
+ };
+ 
+ module.exports = WsEventEmitter;
+diff --git a/src/components/folder/service.js b/src/components/folder/service.js
+index 3bd0b1b4..2474c005 100644
+--- a/src/components/folder/service.js
++++ b/src/components/folder/service.js
+@@ -1135,8 +1135,8 @@ module.exports = {
+     };
+     await dal.changeInviteeRole(dbClient, folderId, inviteeId, dataToUpdate);
+ 
+-    // TODO: The real-time socket event(s) will be implemented when socket event rooms and flow are finalized by frontend.
+-    // wsEventEmitter.folderRuInvitationRoleChanged();
++    // Emit socket event for real-time updates.
++    WsEventEmitter.folderRuInvitationRoleChanged.emit(folderId, inviteeId, requestBody.roleCode);
+   },
+ 
+   revokeInvitation: async (dbClient, folderId, inviteeId, currentUserRoleCode) => {
+@@ -1147,8 +1147,8 @@ module.exports = {
+ 
+     await dal.revokeInvitation(dbClient, folderId, inviteeId);
+ 
+-    // TODO: The real-time socket event(s) will be implemented when socket event rooms and flow are finalized by frontend.
+-    // wsEventEmitter.folderRuInvitationRevoked(eventBody);
++    // Emit socket event for real-time updates.
++    WsEventEmitter.folderRuInvitationRevoked.emit(inviteeId, folderId);
+   },
+ 
+   acceptFolderInvitation: async (dbClient, folderId, currentUserId) => {
+@@ -1185,9 +1185,8 @@ module.exports = {
+     //   userMiddleware.createContactSuggestion(currentUserId, collaboratorDetails.addedBy);
+     // }
+ 
+-    // TODO: The real-time socket event(s) will be implemented when socket event rooms and flow are finalized by frontend.
+-    // wsEventEmitter.folderInvitationAccepted();
+-    // await wsEventEmitter.projectUnlocked();
++    // Emit socket event for real-time updates.
++    WsEventEmitter.folderInvitationAccepted.emit(currentUserId, folderId);
+ 
+     // Send notifications on folder invitation accept
+     sendNotifOnInvitationAccept(folderId, collaboratorDetails, currentUserId);
+@@ -1243,8 +1242,8 @@ module.exports = {
+     if (!collaboratorHasLowerOrEqualRole) throw new Error('FORBIDDEN');
+ 
+     await dal.changeRoleOfNruInvitee(dbClient, folderId, invitationId, requestBody.roleCode, currentUserId, currentDateTime);
+-    // TODO: The real-time socket event(s) will be implemented when socket event rooms and flow are finalized by frontend.
+-    // wsEventEmitter.folderNruInvitationRoleChanged();
++    // Emit socket event for real-time updates.
++    WsEventEmitter.folderNruInvitationRoleChanged.emit(folderId, invitationId, requestBody.roleCode);
+   },
+ 
+   revokeNruInvitation: async (dbClient, folderId, invitationId, currentUserRoleCode) => {
+@@ -1254,8 +1253,8 @@ module.exports = {
+ 
+     await dal.revokeNruInvitation(dbClient, folderId, invitationId);
+ 
+-    // TODO: The real-time socket event(s) will be implemented when socket event rooms and flow are finalized by frontend.
+-    // wsEventEmitter.folderNruInvitationRevoked();
++    // Emit socket event for real-time updates.
++    WsEventEmitter.folderNruInvitationRevoked.emit(invitationId, folderId);
+   },
+ 
+   /**
