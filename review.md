@@ -1,25 +1,41 @@
 # Merge request review
 
-Reviewed 10 prompts over 10 files, 3 with comments.
+Reviewed 10 prompts over 10 files, 7 with comments.
 
 ## docGenerator/socket/asyncapiDefinition.yml
 
-`115, 125 — Inconsistent casing convention (PascalCase vs camelCase) — The existing channels (`FolderDeleted`, `FolderRestored`) and newly added lines 115-119 use PascalCase (e.g., `FolderInvitationAccepted`). However, lines 120-125 (`FolderRuInvitationRevoked` and `folderRuInvitationRoleChanged`) switch to `FolderRu...` (capital F) and then `folderRu...` (lowercase f). This breaks the naming consistency established in the file. Suggested fix: Rename `folderRuInvitationRoleChanged` to `FolderRuInvitationRoleChanged` to match the PascalCase convention used by all other entries.`
+Line 123 — Inconsistent channel casing (lowercase 'f' vs uppercase 'F' in other newly added channels) — Capitalize to `FolderRuInvitationRoleChanged:` to maintain consistent naming convention and prevent case-sensitive WebSocket event routing failures.
 
 ## docGenerator/socket/channels/channelItems.json
 
-343-346 — Bug: Incorrect JSON reference for `folderRuInvitationRevoked`. The `subscribe` property currently references `./project/subscriber/operation.json#/folderInvitationAccepted` instead of the expected `#/folderRuInvitationRevoked`. This mismatch will likely cause runtime errors or incorrect event handling for revoked invitations. — Change the `subscribe` value to `"./project/subscriber/operation.json#/folderRuInvitationRevoked"` to match the key name.
+Line +345 — Bug: Copy-paste error in the `$ref` path for `folderRuInvitationRevoked`. It incorrectly references `#/folderInvitationAccepted` instead of `#/folderRuInvitationRevoked`. — Suggested fix: Change the `$ref` value to `./project/subscriber/operation.json#/folderRuInvitationRevoked`.
 
-## src/components/folder/service.js
+## src/components/folder/WsEventEmitter/events/folderInvitationAccepted.js
 
-1138 — Inconsistent parameter order in `folderRuInvitationRoleChanged.emit` — suggested fix: Review the implementation of `WsEventEmitter.folderRuInvitationRoleChanged` to ensure the parameter order `(folderId, inviteeId, roleCode)` matches the expected signature. If other calls use a different order (e.g., `inviteeId` first), align them for consistency.
++10 — async function lacks `await` on the `add` calls (+38, +63), meaning the synchronous `try/catch` block will not handle promise rejections if those room methods operate asynchronously. Suggested fix: Add `await` before both `add` calls to properly catch and log errors, or remove `async` if the room methods are strictly synchronous.
 
-1141 — Inconsistent parameter order in `folderRuInvitationRevoked.emit` — suggested fix: The order `(inviteeId, folderId)` differs from the `roleChanged` event `(folderId, inviteeId)`. Standardize the order across similar events (e.g., always `folderId` then `inviteeId`) to prevent frontend handling bugs.
++10 — Missing validation for `currentUserId` and `folderId` parameters before passing them to downstream room methods. Suggested fix: Add a guard clause at the start of `emit` (e.g., `if (!currentUserId || !folderId) return;`) to prevent `undefined`/`null` values from causing runtime errors or invalid socket broadcasts.
 
-1188 — Inconsistent parameter order in `folderInvitationAccepted.emit` — suggested fix: The order `(currentUserId, folderId)` differs from `roleChanged` `(folderId, ...)` and `revoked` `(inviteeId, folderId)`. Ensure this matches the event handler expectations on the client side. If `currentUserId` is the invitee, consider renaming or reordering for clarity.
+## src/components/folder/WsEventEmitter/events/folderNruInvitationRevoked.js
 
-1191 — Missing `projectUnlocked` event emission — suggested fix: The diff removes `await wsEventEmitter.projectUnlocked();`. If unlocking projects is a required real-time update for clients, ensure it is now emitted in the `unlockProjectsIfRoleLowerThanEditor` service function or handled elsewhere. If intentionally removed, add a comment explaining why it is no longer needed.
+Line 8 — Typo in variable declaration (`folderNruInvitationRevited` instead of `folderNruInvitationRevoked`) — Rename to `folderNruInvitationRevoked` so it matches the `module.exports` statement and prevents the file from exporting `undefined`.
 
-1246 — Inconsistent parameter order in `folderNruInvitationRoleChanged.emit` — suggested fix: The order `(folderId, invitationId, roleCode)` is inconsistent with other `ru` events. Ensure the frontend handler expects this order. If `invitationId` replaces `inviteeId` for NRUs, document this distinction.
+Line 9 — `emit` is marked `async` but contains no `await` or `return` — If `folderRoom.folderCollaborators.remove` is synchronous, remove the `async` keyword. If it returns a Promise, add `await` before the method call so the `try/catch` block correctly intercepts promise rejection errors.
 
-1256 — Inconsistent parameter order in `folderNruInvitationRevoked.emit` — suggested fix: The order `(invitationId, folderId)` differs from `ru` revoked `(inviteeId, folderId)`. Verify that the frontend distinguishes between RU and NRU events correctly based on these parameters.
+## src/components/folder/WsEventEmitter/events/folderNruInvitationRoleChanged.js
+
+Line 20 — Missing `await` for the asynchronous `folderRoom.folderCollaborators.update` call inside the `try/catch` block. Without `await`, rejected promises from the async operation will bypass the `catch` block, causing unhandled promise rejections. — Suggested fix: Add `await` before the call: `await folderRoom.folderCollaborators.update(...);`
+
+Line 9 — Missing input validation for `folderId`, `invitationId`, and `roleCode`. Passing invalid or undefined parameters could cause runtime errors or inconsistent state in downstream room/helper modules. — Suggested fix: Add validation checks at the beginning of the `emit` function to ensure parameters are present and valid before proceeding.
+
+## src/components/folder/WsEventEmitter/events/folderRuInvitationRevoked.js
+
+Line 9 — Missing input validation: The `emit` function accepts `inviteeId` and `folderId` without validating them. Passing `undefined`, `null`, or invalid types could cause runtime errors downstream in the room module or backend service. — Add validation at the start of the function (e.g., `if (!inviteeId || !folderId) throw new Error('inviteeId and folderId are required');`).
+
+Line 20 — Missing `await` on async operation: The `emit` method is declared `async`, but `folderRoom.folderCollaborators.remove()` is called without `await`. If `remove` returns a Promise, any rejections will bypass the `try/catch` block, and the function will return immediately without proper error handling. — Add `await` before `folderRoom.folderCollaborators.remove(...)` to ensure proper execution flow and error catching, or explicitly handle the promise with `.catch()` if a fire-and-forget pattern is intentionally intended.
+
+## src/components/folder/WsEventEmitter/events/folderRuInvitationRoleChanged.js
+
+line 6-12 — Missing input validation — The `emit` function accepts `folderId`, `inviteeId`, and `roleCode` without validating types or expected values. Passing malformed or invalid data could result in downstream WebSocket message formatting errors or invalid state updates in the collaborators list. Suggested fix: Add validation checks at the start of the function to ensure identifiers are present/correctly typed and `roleCode` matches the allowed enum values before proceeding.
+
+line 20 — Missing `await` for async operation — The `emit` method is declared `async` but does not `await` the `folderRoom.folderCollaborators.update` call. If `update` returns a Promise, the synchronous `try/catch` will not intercept rejections, leading to unhandled promise rejections at runtime. Suggested fix: Add `await` before the `update` call, or remove the `async` keyword if the operation is intentionally fire-and-forget and callers don't need completion guarantees.

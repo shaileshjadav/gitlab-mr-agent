@@ -9,6 +9,6 @@
     "esModuleInterop": true,           // Ensures compatibility with CommonJS modules
     "skipLibCheck": true               // Skips type checking of all declaration files (.d.ts)
   },
-  "include": ["src/**/*", "src/index.ts"],
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "**/*.spec.ts"]
 }

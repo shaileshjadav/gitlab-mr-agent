@@ -1,20 +1,9 @@
-import {
-  Agent,
-  tool,
-  run,
-  OpenAIResponsesModel,
-  setDefaultOpenAIClient,
-} from "@openai/agents";
+import { Agent, run, setDefaultOpenAIClient } from "@openai/agents";
 import OpenAI from "openai";
-import { z } from "zod";
 import * as dotenv from "dotenv";
-import { vectorSearch } from "./tools/vectorSearch.js";
-// import { loadDiffChunks } from "./diff/parseDiff.js";
-// import { reviewDiff } from "./review/reviewDiff.js";
-import { formatPatch, structuredPatch } from "diff";
 import fs from "fs/promises";
 import parseDiff, { Chunk } from "parse-diff";
-import { embed, search } from "./indexer/qdrant.js";
+import { search } from "./indexer/qdrant.js";
 dotenv.config();
 
 interface SearchMatch {
@@ -25,12 +14,6 @@ interface SearchMatch {
 
 const results: Record<string, SearchMatch[]> = {};
 
-console.log(
-  "proces,env",
-  process.env.OPENAI_API_KEY,
-  process.env.OPENAI_BASE_URL,
-  process.env.LLM_MODEL,
-);
 const customOpenAIClient = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
   baseURL: process.env.OPENAI_BASE_URL,
@@ -44,7 +27,6 @@ function buildContext(matches: SearchMatch[]): string {
     .map((match, index) => {
       const payload = (match.payload ?? {}) as {
         target_path?: string;
-        title?: string;
         content?: string;
       };
 
@@ -150,14 +132,12 @@ const agent = new Agent({
   instructions:
     "You are a code reviewer AI agent for the any codebase for our organization we are using gitlab. " +
     "You are given needful changes or context do review changes and give needful comments of merge request.",
-  //   tools: [vectorSearch],
+  // tools: [vectorSearch] from ./tools/vectorSearch.js — not wired up yet
   model: process.env.LLM_MODEL,
 });
 
-// const parsedDiff = await loadDiffChunks("output.diff");
 const patch = await fs.readFile("output.diff", "utf8");
 const files = parseDiff(patch);
-// console.log(JSON.stringify(files[0])); // number of patched files
 
 // One prompt per file — or per part, for the few files too big to send whole
 const jobs: { fileName: string; label: string; prompt: string }[] = [];
@@ -229,7 +209,6 @@ console.log(
 
 const reviews = await mapWithConcurrency(jobs, CONCURRENCY, async (job, i) => {
   try {
-    console.log("prompt", job.prompt);
     const result = await run(agent, job.prompt);
     const body = (result.finalOutput ?? "").trim();
     console.log(
