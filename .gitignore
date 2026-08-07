@@ -143,3 +143,4 @@ dist
 
 ## Repo directory
 repo/
+.index/symbols.json

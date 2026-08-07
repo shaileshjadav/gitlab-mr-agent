@@ -1,6 +1,7 @@
-import { Agent, setDefaultOpenAIClient } from "@openai/agents";
+import { Agent, setDefaultOpenAIClient, setOpenAIAPI } from "@openai/agents";
 import OpenAI from "openai";
 import * as dotenv from "dotenv";
+import { z } from "zod";
 
 dotenv.config();
 
@@ -12,11 +13,54 @@ setDefaultOpenAIClient(
   }),
 );
 
+// The Responses API passes the output schema as `text.format`, which our endpoint
+// drops — it answers with markdown and the run fails to parse. Chat Completions
+// sends it as `response_format: { type: "json_schema", strict: true }` instead.
+setOpenAIAPI("chat_completions");
+const CodeReviewCommentSchema = z.object({
+  body: z.string().describe("The full comment of review in string"),
+  position: z.object({
+    oldStartLine: z
+      .number()
+      .nullable()
+      .describe(
+        "The starting line number of old code where the comment is mentioned, or null",
+      ),
+    oldEndLine: z
+      .number()
+      .nullable()
+      .describe(
+        "The ending line number of old code where the comment is mentioned, or null",
+      ),
+    newStartLine: z
+      .number()
+      .nullable()
+      .describe(
+        "The starting line number of new code where the comment is mentioned, or null",
+      ),
+    newEndLine: z
+      .number()
+      .nullable()
+      .describe(
+        "The ending line number of new code where the comment is mentioned, or null",
+      ),
+  }),
+});
+
 export const reviewAgent = new Agent({
   name: "Code reviewer",
   instructions:
-    "You are a code reviewer AI agent for the any codebase for our organization we are using gitlab. " +
-    "You are given needful changes or context do review changes and give needful comments of merge request.",
+    "You are an AI coding Assistant for code review. You operated with gitlab webhook ecosystem" +
+    "Each time USER send a message with changes and context do review and give needful comments of merge request." +
+    "Your main goal is to do analyze changes and find any bugs, breaking changes, security issue, parameter missing issue, code duplications or any other issues" +
+    "Also give suggestions to follow best practices for coding standards\n\n" +
+    "Reply with a single raw JSON object and nothing else — no prose before or after it, " +
+    'no ```json fence. Shape: {"body": string, "position": {"oldStartLine": number|null, ' +
+    '"oldEndLine": number|null, "newStartLine": number|null, "newEndLine": number|null}}. ' +
+    'Your markdown review goes inside the "body" string, JSON-escaped. Use null for any ' +
+    "line number that does not apply.",
   // tools: [vectorSearch] from ../tools/vectorSearch.js — not wired up yet
   model: process.env.LLM_MODEL,
+  outputType: CodeReviewCommentSchema,
 });
+

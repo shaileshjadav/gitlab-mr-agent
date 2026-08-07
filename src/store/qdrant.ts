@@ -27,3 +27,22 @@ export async function ensureCollection(
     });
     console.log(`collection "${name}" created with ${size} dims`);
 }
+
+// Drops the collection and makes it again, so a run starts from empty. Points are keyed by a
+// hash of their natural key, so re-indexing overwrites its own but never removes what another
+// source left behind — this is the only way to get a single-source collection.
+export async function recreateCollection(
+    name: string = COLLECTION_NAME,
+    size: number = EMBED_DIMS
+) {
+    const exists = await qdrant.collectionExists(name);
+    if (exists.exists) {
+        await qdrant.deleteCollection(name);
+        console.log(`collection "${name}" dropped`);
+    }
+
+    await qdrant.createCollection(name, {
+        vectors: { size, distance: "Cosine" },
+    });
+    console.log(`collection "${name}" created with ${size} dims`);
+}

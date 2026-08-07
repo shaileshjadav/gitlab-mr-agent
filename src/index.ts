@@ -27,6 +27,9 @@ const reviewedFiles = new Set<string>();
 for (const file of files) {
   const fileName = fileNameOf(file);
   if (!fileName) continue;
+  let fullPrompt = `
+    FileName: ${fileName};
+  `;
 
   if (isGenerated(fileName)) {
     console.log(`${fileName}: skipped (generated)`);
@@ -37,59 +40,18 @@ for (const file of files) {
   if (!query) continue;
 
   const context = await retrieveContext(fileName, query);
-  const parts = diffParts(file.chunks);
   reviewedFiles.add(fileName);
-
-  console.log(
-    `${fileName}: ${file.chunks.length} hunks, ${context.matches.length} matches` +
-      (context.scoped ? "" : " (unscoped fallback)") +
-      (parts.length > 1 ? `, split into ${parts.length} parts` : ""),
-  );
-
-  parts.forEach((part, i) => {
-    const label = parts.length > 1 ? ` (part ${i + 1}/${parts.length})` : "";
-
-    jobs.push({
-      fileName,
-      label,
-      prompt: reviewPrompt({
-        fileName,
-        label,
-        status: statusOf(file),
-        additions: file.additions,
-        deletions: file.deletions,
-        context: context.text,
-        diff: part,
-      }),
-    });
+  fullPrompt += reviewPrompt({
+    context: context.text,
+    diff: query,
   });
+
+  const result = await run(reviewAgent, fullPrompt);
+  const review = result.finalOutput;
+  if (!review) continue;
+
+  console.log(`\n=== ${fileName} ===`);
+  console.log(review.body); // raw so the markdown keeps its line breaks
+  console.log("position:", JSON.stringify(review.position));
 }
 
-console.log(`\n${jobs.length} prompts over ${reviewedFiles.size} files\n`);
-
-const reviews = await mapWithConcurrency(jobs, CONCURRENCY, async (job, i) => {
-  const progress = `[${i + 1}/${jobs.length}] ${job.fileName}${job.label}`;
-
-  try {
-    const result = await run(reviewAgent, job.prompt);
-    const body = (result.finalOutput ?? "").trim();
-    console.log(`${progress} — ${body === "LGTM" ? "LGTM" : "comments"}`);
-    return { ...job, body };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.log(`${progress} — failed: ${message}`);
-    return { ...job, body: `_Review failed: ${message}_` };
-  }
-});
-
-const findings = findingsOf(reviews);
-
-await fs.writeFile(
-  OUT_FILE,
-  buildReport(findings, jobs.length, reviewedFiles.size),
-  "utf8",
-);
-
-console.log(
-  `\nwrote ${OUT_FILE} — ${findings.length}/${jobs.length} have comments`,
-);

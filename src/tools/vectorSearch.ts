@@ -1,6 +1,6 @@
 import { tool } from "@openai/agents";
 import { z } from "zod";
-import { search } from "../indexer/qdrant.js";
+import { search } from "../indexer/search.js";
 
 const PAGE_TYPES = [
     "onboarding",

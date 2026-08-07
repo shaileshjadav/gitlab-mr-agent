@@ -19,8 +19,9 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "index": "tsx src/indexer/qdrant.ts",
     "parse": "tsx src/indexer/parser.ts",
+    "index:code": "tsx src/indexer/code.ts",
+    "index:code:reset": "tsx src/indexer/code.ts --reset",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
   },
@@ -31,3 +32,4 @@
     "typescript": "^7.0.2"
   }
 }
+

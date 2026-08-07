@@ -1,4 +1,4 @@
-import { search } from "../indexer/qdrant.js";
+import { search } from "../indexer/search.js";
 
 export interface SearchMatch {
   id: string | number;
@@ -8,16 +8,16 @@ export interface SearchMatch {
 
 export type RetrievedContext = {
   matches: SearchMatch[];
-  /** false when the file had no wiki pages of its own and we fell back to a repo-wide search */
+  /** false when the file had no records of its own and we fell back to a repo-wide search */
   scoped: boolean;
   /** The matches rendered for a prompt */
   text: string;
 };
 
 /**
- * Wiki pages for this exact file first. The path lives in `target_path`, and matching it
- * as `text` (not `value`) also reaches that file's `path::symbol` symbol_spotlight pages.
- * Only part of the repo has wiki pages, so fall back to an unfiltered search.
+ * Records for this exact file first. The path lives in `target_path`, and matching it as
+ * `text` (not `value`) also reaches that file's `path::symbol` declaration records.
+ * Not every file is indexed, so fall back to an unfiltered search.
  */
 export async function retrieveContext(
   fileName: string,
