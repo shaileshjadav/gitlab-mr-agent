@@ -1,4 +1,4 @@
-import { search } from "../indexer/search.js";
+import { search } from "../../indexer/search.js";
 
 export interface SearchMatch {
   id: string | number;

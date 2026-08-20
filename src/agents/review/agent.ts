@@ -29,10 +29,10 @@ const CodeIssueSchema = z.object({
     "best practice violation",
     "other",
   ]),
-  'severity': z.enum(['low', 'medium', 'high']),
-  'lineNumber': z.number().nullable(),
-  'description': z.string(),
-  'suggestion': z.string().optional(),
+  severity: z.enum(["low", "medium", "high"]),
+  lineNumber: z.number().nullable(),
+  description: z.string(),
+  suggestion: z.string().optional(),
 });
 
 export const reviewAgent = new Agent({
@@ -45,4 +45,3 @@ export const reviewAgent = new Agent({
   model: process.env.LLM_MODEL,
   outputType: CodeIssueSchema,
 });
-

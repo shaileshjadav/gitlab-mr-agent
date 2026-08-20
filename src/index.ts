@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import parseDiff from "parse-diff";
 import { addTraceProcessor, run, withTrace } from "@openai/agents";
-import { reviewAgent } from "./config/agent.js";
+import { reviewAgent } from "./agents/review/agent.js";
 import {
   buildDiffQuery,
   diffParts,
@@ -9,9 +9,9 @@ import {
   isGenerated,
   statusOf,
 } from "./diff/hunks.js";
-import { retrieveContext } from "./review/context.js";
-import { reviewPrompt } from "./review/prompt.js";
-import { buildReport, findingsOf } from "./review/report.js";
+import { retrieveContext } from "./agents/review/context.js";
+import { reviewPrompt } from "./agents/review/prompt.js";
+import { buildReport, findingsOf } from "./agents/review/report.js";
 import { mapWithConcurrency } from "./util/concurrency.js";
 import { createOtelTraceProcessor } from "./tracing/otelProcessor.js";
 
@@ -48,11 +48,7 @@ for (const file of files) {
     context: context.text,
     diff: query,
   });
-  const result = await withTrace(
-    "code-review",
-    () => run(reviewAgent, fullPrompt),
-    { metadata: { file: fileName } },
-  );
+  const result = await run(reviewAgent, fullPrompt);
   const review = result.finalOutput;
 
   console.log(`\n=== ${fileName} ===`);
