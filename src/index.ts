@@ -14,6 +14,7 @@ import { reviewPrompt } from "./agents/review/prompt.js";
 import { buildReport, findingsOf } from "./agents/review/report.js";
 import { mapWithConcurrency } from "./util/concurrency.js";
 import { createOtelTraceProcessor } from "./tracing/otelProcessor.js";
+import { editorAgent } from "./agents/editor/agent.js";
 
 addTraceProcessor(createOtelTraceProcessor());
 
@@ -48,11 +49,17 @@ for (const file of files) {
     context: context.text,
     diff: query,
   });
-  const result = await run(reviewAgent, fullPrompt);
-  const review = result.finalOutput;
+  //   const result = await run(reviewAgent, fullPrompt);
 
+  //   const review = result.finalOutput;
+
+  //   console.log(`\n=== ${fileName} ===`);
+  //   console.log(JSON.stringify(review, null, 2)); // raw so the markdown keeps its line breaks
+
+  //   console.log(`\n=== ${fileName} trace ===`);
+
+  const result = await run(editorAgent, fullPrompt);
+  const MRDescription = result.finalOutput;
   console.log(`\n=== ${fileName} ===`);
-  console.log(JSON.stringify(review, null, 2)); // raw so the markdown keeps its line breaks
-
-  console.log(`\n=== ${fileName} trace ===`);
+  console.log(JSON.stringify(MRDescription, null, 2)); // raw so the markdown keeps its line breaks
 }
