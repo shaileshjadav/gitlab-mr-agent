@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 import parseDiff from "parse-diff";
-import { run } from "@openai/agents";
+import { addTraceProcessor, run, withTrace } from "@openai/agents";
 import { reviewAgent } from "./config/agent.js";
 import {
   buildDiffQuery,
@@ -13,6 +13,9 @@ import { retrieveContext } from "./review/context.js";
 import { reviewPrompt } from "./review/prompt.js";
 import { buildReport, findingsOf } from "./review/report.js";
 import { mapWithConcurrency } from "./util/concurrency.js";
+import { createOtelTraceProcessor } from "./tracing/otelProcessor.js";
+
+addTraceProcessor(createOtelTraceProcessor());
 
 const DIFF_FILE = "output.diff";
 const OUT_FILE = "review.md";
@@ -45,13 +48,15 @@ for (const file of files) {
     context: context.text,
     diff: query,
   });
-
-  const result = await run(reviewAgent, fullPrompt);
+  const result = await withTrace(
+    "code-review",
+    () => run(reviewAgent, fullPrompt),
+    { metadata: { file: fileName } },
+  );
   const review = result.finalOutput;
-  if (!review) continue;
 
   console.log(`\n=== ${fileName} ===`);
-  console.log(review.body); // raw so the markdown keeps its line breaks
-  console.log("position:", JSON.stringify(review.position));
-}
+  console.log(JSON.stringify(review, null, 2)); // raw so the markdown keeps its line breaks
 
+  console.log(`\n=== ${fileName} trace ===`);
+}
