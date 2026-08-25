@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import Parser from "tree-sitter";
 import JavaScript from "tree-sitter-javascript";
 
-const REPO_ROOT = path.resolve(process.cwd(), "repo/upmsvc");
+const REPO_ROOT = path.resolve(process.cwd(), "repo/popconssvc");
 const OUT_FILE = path.resolve(process.cwd(), ".index/symbols.json");
 
 const SOURCE_EXTS = new Set([".js", ".jsx", ".mjs", ".cjs"]);
@@ -22,7 +22,11 @@ const SKIP_DIRS = new Set([
 
 // Vendored and generated bundles carry no review signal — the three swagger-ui
 // files alone are 1.6 MB and account for most of the nodes in the whole repo
-const SKIP_FILES = [/(^|\/)docs\/api\/swagger-ui/, /\.min\.js$/, /-bundle\.js$/];
+const SKIP_FILES = [
+  /(^|\/)docs\/api\/swagger-ui/,
+  /\.min\.js$/,
+  /-bundle\.js$/,
+];
 
 const parser = new Parser();
 parser.setLanguage(JavaScript as Parser.Language);
@@ -267,7 +271,13 @@ function collectSymbols(
       }
 
       case "method_definition": {
-        add(node, node.childForFieldName("name")?.text, "method", container, node);
+        add(
+          node,
+          node.childForFieldName("name")?.text,
+          "method",
+          container,
+          node,
+        );
         return;
       }
 
@@ -278,7 +288,13 @@ function collectSymbols(
           // Span the whole `const foo = ...` so the record reads as a declaration
           const decl =
             node.parent?.type === "lexical_declaration" ? node.parent : node;
-          add(decl, node.childForFieldName("name")?.text, kind, container, value);
+          add(
+            decl,
+            node.childForFieldName("name")?.text,
+            kind,
+            container,
+            value,
+          );
           return;
         }
         break;

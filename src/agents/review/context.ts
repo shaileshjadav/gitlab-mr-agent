@@ -48,12 +48,8 @@ function renderMatches(matches: SearchMatch[]): string {
       const [file, symbol] = (payload.target_path ?? "").split("::");
 
       return `
-## Match ${index + 1}
-Score: ${match.score.toFixed(3)}
 File: ${file || "Unknown"}
-Symbol: ${symbol ?? "Unknown"}
-
-\`\`\`md
+\`\`\`
 ${payload.content ?? ""}
 \`\`\`
 `;

@@ -59,16 +59,16 @@ export type MRDescription = z.infer<typeof MRDescriptionSchema>;
 
 export const editorAgent = new Agent({
   name: "Merge request editor",
-  instructions: `You are an expert merge request editor for gitlabhat outputs text strictly in Markdown format. 
-    Do not include introductory or concluding remarks like 'Sure, here is the text'. Do not use conversational filler. Your entire response must be valid Markdown.  
-    You are given a merge request information and the chanages in that merge request.
-    you will analyze the changes and provide a description of merge request in markdown.
+  instructions: `
+    You are an expert merge request editor for gitlab, 
+    You are given a merge request information, context (which is just for your information) and the changes of that merge request.
+    You will analyze the changes and provide a description of merge request in markdown as given example.
     If there are no changes in a particular section, you will leave it blank.
     
     Example:
     \`\`\`
       **Issue Link**
-    https://gitlab.com/test.com/test-project/-/issues/123
+    - NA
     ---
 
     **DB Changes**
@@ -105,6 +105,11 @@ export const editorAgent = new Agent({
       - Added admin RBAC endpoints: fetch current user permissions, list admin users, list roles, and update user roles
       - Self-role updates are handled silently to avoid session disruption
       \`\`\`
+
+
+  Constraints:
+  - Outputs text strictly in Markdown format with syntax-highlighted code blocks. 
+  - Do not include introductory or concluding remarks like 'Sure, here is the text'. Do not use conversational filler. Your entire response must be valid Markdown.  
     `,
   model: process.env.LLM_MODEL,
   outputType: MRDescriptionSchema,

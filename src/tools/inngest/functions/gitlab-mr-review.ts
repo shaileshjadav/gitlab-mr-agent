@@ -87,7 +87,7 @@ export const gitlabMRReview = inngest.createFunction(
       }
 
       const semanticSearchResults = await step.run(
-        "fetch-semantic-search-results",
+        "Fetch-semantic-search-results",
         async () => {
           let fullPrompt = "";
           const fileMapWithChanges: Record<
@@ -99,14 +99,14 @@ export const gitlabMRReview = inngest.createFunction(
             (change) =>
               (fileMapWithChanges[change.fileName] = parseDiff(change.changes)),
           );
-          console.log(JSON.stringify(fileMapWithChanges));
+
           for (const [fileName, parsedDiff] of Object.entries(
             fileMapWithChanges,
           )) {
             const query = buildDiffQuery(
               parsedDiff.flatMap((file) => file.chunks),
             );
-            console.log(query);
+
             if (!query) continue;
 
             const context = await retrieveContext(fileName, query);
@@ -119,21 +119,26 @@ export const gitlabMRReview = inngest.createFunction(
         },
       );
 
-      // const aiResponse = await step.run(
-      //   "generate-mr-description",
-      //   async (): Promise<MRDescription> => {
-      //     const context = `Merge request Info: ${JSON.stringify(mrDetails)}
-      //    \n\n
-      //    Changes: ${JSON.stringify(changes)}`;
-      //     const { finalOutput } = await run(editorAgent, context);
+      const aiResponse = await step.run(
+        "generate-mr-description",
+        async (): Promise<MRDescription> => {
+          const prompt = `
+          Context: ${semanticSearchResults?.fullPrompt}
+          
+          Merge Request Info: ${JSON.stringify(mrDetails)}
+          
+          Changes: ${JSON.stringify(changes)}
+          
+          `;
+          const { finalOutput } = await run(editorAgent, prompt);
 
-      //     if (!finalOutput) {
-      //       throw new Error("Failed to generate merge request description.");
-      //     }
+          if (!finalOutput) {
+            throw new Error("Failed to generate merge request description.");
+          }
 
-      //     return finalOutput;
-      //   },
-      // );
+          return finalOutput;
+        },
+      );
 
       // const postMRDescription = await step.run(
       //   "Post Merge Request Description",
