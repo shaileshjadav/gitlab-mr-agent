@@ -1,65 +1,19 @@
-import fs from "fs/promises";
-import parseDiff from "parse-diff";
-import { addTraceProcessor, run, withTrace } from "@openai/agents";
-import { reviewAgent } from "./agents/review/agent.js";
-import {
-  buildDiffQuery,
-  diffParts,
-  fileNameOf,
-  isGenerated,
-  statusOf,
-} from "./diff/hunks.js";
-import { retrieveContext } from "./agents/review/context.js";
-import { reviewPrompt } from "./agents/review/prompt.js";
-import { buildReport, findingsOf } from "./agents/review/report.js";
-import { mapWithConcurrency } from "./util/concurrency.js";
-import { createOtelTraceProcessor } from "./tracing/otelProcessor.js";
-import { editorAgent } from "./agents/editor/agent.js";
+import "dotenv/config";
 
-addTraceProcessor(createOtelTraceProcessor());
+import express from "express";
+import { serve } from "inngest/express";
 
-const DIFF_FILE = "output.diff";
-const OUT_FILE = "review.md";
-const CONCURRENCY = 4; // the endpoint handles a few at once; higher just queues
+import { inngest } from "./tools/inngest/client.js";
+import { functions } from "./tools/inngest/functions/index.js";
 
-const files = parseDiff(await fs.readFile(DIFF_FILE, "utf8"));
+const app = express();
 
-// One prompt per file — or per part, for the few files too big to send whole
-const jobs: { fileName: string; label: string; prompt: string }[] = [];
-const reviewedFiles = new Set<string>();
+app.use(express.json());
 
-for (const file of files) {
-  const fileName = fileNameOf(file);
-  if (!fileName) continue;
-  let fullPrompt = `
-    FileName: ${fileName};
-  `;
+app.use("/api/inngest", serve({ client: inngest, functions }));
 
-  if (isGenerated(fileName)) {
-    console.log(`${fileName}: skipped (generated)`);
-    continue;
-  }
+const PORT = process.env.PORT || 3000;
 
-  const query = buildDiffQuery(file.chunks);
-  if (!query) continue;
-
-  const context = await retrieveContext(fileName, query);
-  reviewedFiles.add(fileName);
-  fullPrompt += reviewPrompt({
-    context: context.text,
-    diff: query,
-  });
-  //   const result = await run(reviewAgent, fullPrompt);
-
-  //   const review = result.finalOutput;
-
-  //   console.log(`\n=== ${fileName} ===`);
-  //   console.log(JSON.stringify(review, null, 2)); // raw so the markdown keeps its line breaks
-
-  //   console.log(`\n=== ${fileName} trace ===`);
-
-  const result = await run(editorAgent, fullPrompt);
-  const MRDescription = result.finalOutput;
-  console.log(`\n=== ${fileName} ===`);
-  console.log(JSON.stringify(MRDescription, null, 2)); // raw so the markdown keeps its line breaks
-}
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
+});
