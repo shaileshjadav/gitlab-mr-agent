@@ -3,6 +3,10 @@ import { api } from "../../../util/gitlabApi.js";
 import { run } from "@openai/agents";
 import { reviewAgent } from "../../../agents/review/agent.js";
 import { editorAgent, MRDescription } from "../../../agents/editor/agent.js";
+import parseDiff from "parse-diff";
+import { buildDiffQuery } from "../../../diff/hunks.js";
+import { retrieveContext } from "../../../agents/review/context.js";
+import { reviewPrompt } from "../../../agents/review/prompt.js";
 
 export const gitlabMRReview = inngest.createFunction(
   {
@@ -82,62 +86,95 @@ export const gitlabMRReview = inngest.createFunction(
         };
       }
 
-      const aiResponse = await step.run(
-        "generate-mr-description",
-        async (): Promise<MRDescription> => {
-          const context = `Merge request Info: ${JSON.stringify(mrDetails)}
-         \n\n
-         Changes: ${JSON.stringify(changes)}`;
-          const { finalOutput } = await run(editorAgent, context);
-
-          if (!finalOutput) {
-            throw new Error("Failed to generate merge request description.");
-          }
-
-          return finalOutput;
-        },
-      );
-
-      const postMRDescription = await step.run(
-        "Post Merge Request Description",
+      const semanticSearchResults = await step.run(
+        "fetch-semantic-search-results",
         async () => {
-          try {
-            const {
-              IssueLink,
-              DatabaseChanges,
-              FunctionalRequirement,
-              clientChangesRequired,
-              ReleaseNotes,
-            } = aiResponse;
+          let fullPrompt = "";
+          const fileMapWithChanges: Record<
+            string,
+            ReturnType<typeof parseDiff>
+          > = {};
 
-            // Construct the description in markdown format
-            let description = "";
-            if (IssueLink) {
-              description += `**Issue Link:**\n\n - ${IssueLink}\n\n`;
-            }
-            if (DatabaseChanges) {
-              description += `**Database Changes:**\n\n - ${DatabaseChanges}\n\n`;
-            }
-            if (FunctionalRequirement) {
-              description += `**Functional Requirement:**\n\n - ${FunctionalRequirement}\n\n`;
-            }
-            if (clientChangesRequired) {
-              description += `**General Components Affected:**\n\n - ${clientChangesRequired}\n\n`;
-            }
-            if (ReleaseNotes) {
-              description += `**Release Notes:**\n\n - ${ReleaseNotes}\n\n`;
-            }
+          changes.forEach(
+            (change) =>
+              (fileMapWithChanges[change.fileName] = parseDiff(change.changes)),
+          );
+          console.log(JSON.stringify(fileMapWithChanges));
+          for (const [fileName, parsedDiff] of Object.entries(
+            fileMapWithChanges,
+          )) {
+            const query = buildDiffQuery(
+              parsedDiff.flatMap((file) => file.chunks),
+            );
+            console.log(query);
+            if (!query) continue;
 
-            const updatedMR = await api.MergeRequests.edit(projectId, id, {
-              description: description,
+            const context = await retrieveContext(fileName, query);
+            fullPrompt += reviewPrompt({
+              context: context.text,
+              diff: query,
             });
-            return updatedMR;
-          } catch (error) {
-            console.error("Error posting merge request description:", error);
-            throw error;
+            return { fullPrompt };
           }
         },
       );
+
+      // const aiResponse = await step.run(
+      //   "generate-mr-description",
+      //   async (): Promise<MRDescription> => {
+      //     const context = `Merge request Info: ${JSON.stringify(mrDetails)}
+      //    \n\n
+      //    Changes: ${JSON.stringify(changes)}`;
+      //     const { finalOutput } = await run(editorAgent, context);
+
+      //     if (!finalOutput) {
+      //       throw new Error("Failed to generate merge request description.");
+      //     }
+
+      //     return finalOutput;
+      //   },
+      // );
+
+      // const postMRDescription = await step.run(
+      //   "Post Merge Request Description",
+      //   async () => {
+      //     try {
+      //       const {
+      //         IssueLink,
+      //         DatabaseChanges,
+      //         FunctionalRequirement,
+      //         clientChangesRequired,
+      //         ReleaseNotes,
+      //       } = aiResponse;
+
+      //       // Construct the description in markdown format
+      //       let description = "";
+      //       if (IssueLink) {
+      //         description += `**Issue Link:**\n\n - ${IssueLink}\n\n`;
+      //       }
+      //       if (DatabaseChanges) {
+      //         description += `**Database Changes:**\n\n - ${DatabaseChanges}\n\n`;
+      //       }
+      //       if (FunctionalRequirement) {
+      //         description += `**Functional Requirement:**\n\n - ${FunctionalRequirement}\n\n`;
+      //       }
+      //       if (clientChangesRequired) {
+      //         description += `**General Components Affected:**\n\n - ${clientChangesRequired}\n\n`;
+      //       }
+      //       if (ReleaseNotes) {
+      //         description += `**Release Notes:**\n\n - ${ReleaseNotes}\n\n`;
+      //       }
+
+      //       const updatedMR = await api.MergeRequests.edit(projectId, id, {
+      //         description: description,
+      //       });
+      //       return updatedMR;
+      //     } catch (error) {
+      //       console.error("Error posting merge request description:", error);
+      //       throw error;
+      //     }
+      //   },
+      // );
     }
   },
 );
