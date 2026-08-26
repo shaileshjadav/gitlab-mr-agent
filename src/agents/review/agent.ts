@@ -35,6 +35,7 @@ const CodeIssueSchema = z.object({
   suggestion: z.string().optional(),
 });
 
+export type CodeIssueSchema = z.infer<typeof CodeIssueSchema>;
 export const reviewAgent = new Agent({
   name: "Code reviewer",
   instructions:

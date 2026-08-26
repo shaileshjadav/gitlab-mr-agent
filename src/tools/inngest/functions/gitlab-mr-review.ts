@@ -1,7 +1,7 @@
 import { inngest } from "./../client.js";
 import { api } from "../../../util/gitlabApi.js";
 import { run } from "@openai/agents";
-import { reviewAgent } from "../../../agents/review/agent.js";
+import { CodeIssueSchema, reviewAgent } from "../../../agents/review/agent.js";
 import { editorAgent, MRDescription } from "../../../agents/editor/agent.js";
 import parseDiff from "parse-diff";
 import { buildDiffQuery } from "../../../diff/hunks.js";
@@ -119,9 +119,9 @@ export const gitlabMRReview = inngest.createFunction(
         },
       );
 
-      const aiResponse = await step.run(
+      const mrDescription = await step.run(
         "generate-mr-description",
-        async (): Promise<MRDescription> => {
+        async (): Promise<string> => {
           const prompt = `
           Context: ${semanticSearchResults?.fullPrompt}
           
@@ -136,7 +136,37 @@ export const gitlabMRReview = inngest.createFunction(
             throw new Error("Failed to generate merge request description.");
           }
 
-          return finalOutput;
+          const {
+            IssueLink,
+            databaseChanges,
+            FunctionalRequirement,
+            clientChangesRequired,
+            ReleaseNotes,
+            description: generalDescription,
+          } = finalOutput;
+
+          // // Construct the description in markdown format
+          let description = "";
+          if (IssueLink) {
+            description += `**Issue Link:**\n\n - ${IssueLink}\n\n`;
+          }
+          if (generalDescription) {
+            description += `**Issue Link:**\n\n - ${generalDescription}\n\n`;
+          }
+          if (databaseChanges) {
+            description += `**Database Changes:**\n\n - ${databaseChanges}\n\n`;
+          }
+          if (FunctionalRequirement) {
+            description += `**Functional Requirement:**\n\n - ${FunctionalRequirement}\n\n`;
+          }
+          if (clientChangesRequired) {
+            description += `**General Components Affected:**\n\n - ${clientChangesRequired}\n\n`;
+          }
+          if (ReleaseNotes) {
+            description += `**Release Notes:**\n\n - ${ReleaseNotes}\n\n`;
+          }
+
+          return description;
         },
       );
 
@@ -144,34 +174,8 @@ export const gitlabMRReview = inngest.createFunction(
       //   "Post Merge Request Description",
       //   async () => {
       //     try {
-      //       const {
-      //         IssueLink,
-      //         DatabaseChanges,
-      //         FunctionalRequirement,
-      //         clientChangesRequired,
-      //         ReleaseNotes,
-      //       } = aiResponse;
-
-      //       // Construct the description in markdown format
-      //       let description = "";
-      //       if (IssueLink) {
-      //         description += `**Issue Link:**\n\n - ${IssueLink}\n\n`;
-      //       }
-      //       if (DatabaseChanges) {
-      //         description += `**Database Changes:**\n\n - ${DatabaseChanges}\n\n`;
-      //       }
-      //       if (FunctionalRequirement) {
-      //         description += `**Functional Requirement:**\n\n - ${FunctionalRequirement}\n\n`;
-      //       }
-      //       if (clientChangesRequired) {
-      //         description += `**General Components Affected:**\n\n - ${clientChangesRequired}\n\n`;
-      //       }
-      //       if (ReleaseNotes) {
-      //         description += `**Release Notes:**\n\n - ${ReleaseNotes}\n\n`;
-      //       }
-
       //       const updatedMR = await api.MergeRequests.edit(projectId, id, {
-      //         description: description,
+      //         description: mrDescription,
       //       });
       //       return updatedMR;
       //     } catch (error) {
@@ -180,6 +184,34 @@ export const gitlabMRReview = inngest.createFunction(
       //     }
       //   },
       // );
+
+      const generateMRReviews = await step.run(
+        "Generate-MR-Review",
+        async (): Promise<CodeIssueSchema> => {
+          try {
+            const prompt = `
+            Context: ${semanticSearchResults?.fullPrompt}
+            
+            Merge Request Info: ${JSON.stringify(mrDetails)}
+
+            Merge Request Description: ${mrDescription}
+            
+            Changes: ${JSON.stringify(changes)}
+          
+          `;
+            const { finalOutput } = await run(reviewAgent, prompt);
+
+            if (!finalOutput) {
+              throw new Error("Failed to generate merge request description.");
+            }
+
+            return finalOutput;
+          } catch (error) {
+            console.log("Error while generating merge request reviews", error);
+            throw error;
+          }
+        },
+      );
     }
   },
 );
