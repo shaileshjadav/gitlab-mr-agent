@@ -1,13 +1,31 @@
 import { inngest } from "./../client.js";
 import { api } from "../../../util/gitlabApi.js";
 import { run } from "@openai/agents";
-import { CodeIssueSchema, reviewAgent } from "../../../agents/review/agent.js";
+import {
+  CodeIssuesOutputSchema,
+  reviewAgent,
+} from "../../../agents/review/agent.js";
 import { editorAgent, MRDescription } from "../../../agents/editor/agent.js";
 import parseDiff from "parse-diff";
 import { buildDiffQuery } from "../../../diff/hunks.js";
 import { retrieveContext } from "../../../agents/review/context.js";
 import { reviewPrompt } from "../../../agents/review/prompt.js";
 
+/**
+ * Event:
+ * 
+ *   {
+    "name": "gitlab/mergeRequest.review",
+    "data": {
+      "event_type":"merge_request",
+      "object_attributes":{
+        "id":"116",
+        "project_id":"75672520"
+      }
+    },
+    "user": {}
+  }
+ */
 export const gitlabMRReview = inngest.createFunction(
   {
     id: "gitlab-mr-review",
@@ -120,7 +138,7 @@ export const gitlabMRReview = inngest.createFunction(
       );
 
       const mrDescription = await step.run(
-        "generate-mr-description",
+        "Generate-mr-description",
         async (): Promise<string> => {
           const prompt = `
           Context: ${semanticSearchResults?.fullPrompt}
@@ -145,49 +163,55 @@ export const gitlabMRReview = inngest.createFunction(
             description: generalDescription,
           } = finalOutput;
 
-          // // Construct the description in markdown format
-          let description = "";
-          if (IssueLink) {
-            description += `**Issue Link:**\n\n - ${IssueLink}\n\n`;
-          }
-          if (generalDescription) {
-            description += `**Issue Link:**\n\n - ${generalDescription}\n\n`;
-          }
-          if (databaseChanges) {
-            description += `**Database Changes:**\n\n - ${databaseChanges}\n\n`;
-          }
-          if (FunctionalRequirement) {
-            description += `**Functional Requirement:**\n\n - ${FunctionalRequirement}\n\n`;
-          }
-          if (clientChangesRequired) {
-            description += `**General Components Affected:**\n\n - ${clientChangesRequired}\n\n`;
-          }
-          if (ReleaseNotes) {
-            description += `**Release Notes:**\n\n - ${ReleaseNotes}\n\n`;
-          }
+          const sections: string[] = [];
 
-          return description;
+          if (IssueLink) sections.push(`## Issue Link\n- ${IssueLink}`);
+
+          if (generalDescription)
+            sections.push(`## Description\n - ${generalDescription}`);
+
+          if (databaseChanges?.length)
+            sections.push(
+              `## DB Changes\n${databaseChanges.map((change) => `- ${change}`).join("\n")}`,
+            );
+
+          if (FunctionalRequirement?.length)
+            sections.push(
+              `## Functional Requirement\n${FunctionalRequirement.map((requirement) => `- ${requirement}`).join("\n")}`,
+            );
+
+          if (clientChangesRequired?.length)
+            sections.push(
+              `## List of General Components affected\n${clientChangesRequired.map((change) => `- ${change}`).join("\n")}`,
+            );
+
+          if (ReleaseNotes?.length)
+            sections.push(
+              `## Release notes\n${ReleaseNotes.map((note) => `- ${note}`).join("\n")}`,
+            );
+
+          return sections.join("\n\n");
         },
       );
 
-      // const postMRDescription = await step.run(
-      //   "Post Merge Request Description",
-      //   async () => {
-      //     try {
-      //       const updatedMR = await api.MergeRequests.edit(projectId, id, {
-      //         description: mrDescription,
-      //       });
-      //       return updatedMR;
-      //     } catch (error) {
-      //       console.error("Error posting merge request description:", error);
-      //       throw error;
-      //     }
-      //   },
-      // );
+      const postMRDescription = await step.run(
+        "Post Merge Request Description",
+        async () => {
+          try {
+            const updatedMR = await api.MergeRequests.edit(projectId, id, {
+              description: mrDescription,
+            });
+            return updatedMR;
+          } catch (error) {
+            console.error("Error posting merge request description:", error);
+            throw error;
+          }
+        },
+      );
 
       const generateMRReviews = await step.run(
         "Generate-MR-Review",
-        async (): Promise<CodeIssueSchema> => {
+        async (): Promise<CodeIssuesOutputSchema> => {
           try {
             const prompt = `
             Context: ${semanticSearchResults?.fullPrompt}
