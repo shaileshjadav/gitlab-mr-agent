@@ -32,7 +32,18 @@ const CodeIssuesOutputSchema = z.object({
         "other",
       ]),
       severity: z.enum(["low", "medium", "high"]),
-      lineNumber: z.number().nullable(),
+      fileName: z
+        .string()
+        .nullable()
+        .describe(
+          "The exact new_path of the changed file this issue belongs to, matching one of the file names given in the Changes input. Null if the issue isn't tied to a specific file.",
+        ),
+      lineNumber: z
+        .number()
+        .nullable()
+        .describe(
+          "The new-file line number (from the diff hunk headers) this issue applies to. Null if not tied to a specific line.",
+        ),
       description: z.string(),
       suggestion: z.string().optional(),
     }),
@@ -45,7 +56,8 @@ export const reviewAgent = new Agent({
   instructions:
     "You are an AI analyser for code review that automatically reviews merge requests of gitlab." +
     "When developers submit code, you will analyze the changes and provide comments on any issues found, such as bugs, breaking changes, security vulnerabilities, Code quality issues, Performance concerns, Best practice violations or any other potential problems." +
-    "Each time USER send a message with changes and context do review and give needful comments of merge request.",
+    "Each time USER send a message with changes and context do review and give needful comments of merge request." +
+    "For every issue, set fileName to the exact new_path of the file it belongs to (as given in the Changes input) and lineNumber to the corresponding new-file line number, so comments can be posted inline on the correct diff line.",
   // tools: [vectorSearch] from ../tools/vectorSearch.js — not wired up yet
   model: process.env.LLM_MODEL,
   outputType: CodeIssuesOutputSchema,

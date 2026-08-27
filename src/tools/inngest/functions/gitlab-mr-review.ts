@@ -50,6 +50,7 @@ export const gitlabMRReview = inngest.createFunction(
               number: mrDetails.iid,
               author: mrDetails.author,
               status: mrDetails.state,
+              diffRefs: mrDetails.diff_refs,
             };
           } catch (error) {
             console.error("Error fetching merge request details:", error);
@@ -194,22 +195,22 @@ export const gitlabMRReview = inngest.createFunction(
         },
       );
 
-      const postMRDescription = await step.run(
-        "Post Merge Request Description",
-        async () => {
-          try {
-            const updatedMR = await api.MergeRequests.edit(projectId, id, {
-              description: mrDescription,
-            });
-            return updatedMR;
-          } catch (error) {
-            console.error("Error posting merge request description:", error);
-            throw error;
-          }
-        },
-      );
+      // const postMRDescription = await step.run(
+      //   "Post Merge Request Description",
+      //   async () => {
+      //     try {
+      //       const updatedMR = await api.MergeRequests.edit(projectId, id, {
+      //         description: mrDescription,
+      //       });
+      //       return updatedMR;
+      //     } catch (error) {
+      //       console.error("Error posting merge request description:", error);
+      //       throw error;
+      //     }
+      //   },
+      // );
 
-      const generateMRReviews = await step.run(
+      const mrReviews = await step.run(
         "Generate-MR-Review",
         async (): Promise<CodeIssuesOutputSchema> => {
           try {
@@ -236,6 +237,63 @@ export const gitlabMRReview = inngest.createFunction(
           }
         },
       );
+
+      // const postMrReviews = await step.run(
+      //   "Post-MR-Review-Discussions",
+      //   async () => {
+      //     const diffRefs = mrDetails.diffRefs;
+      //     const results = [];
+
+      //     for (const issue of mrReviews.issues) {
+      //       const heading = `**${issue.category}** (${issue.severity} severity)`;
+      //       const body = issue.suggestion
+      //         ? `${heading}\n\n${issue.description}\n\n**Suggestion:** ${issue.suggestion}`
+      //         : `${heading}\n\n${issue.description}`;
+
+      //       try {
+      //         if (issue.fileName && issue.lineNumber && diffRefs) {
+      //           const change = changes.find(
+      //             (c) => c.fileName === issue.fileName,
+      //           );
+
+      //           const discussion = await api.MergeRequestDiscussions.create(
+      //             projectId,
+      //             id,
+      //             body,
+      //             {
+      //               position: {
+      //                 baseSha: diffRefs.base_sha,
+      //                 startSha: diffRefs.start_sha,
+      //                 headSha: diffRefs.head_sha,
+      //                 positionType: "text",
+      //                 oldPath: change?.previousFilePath ?? issue.fileName,
+      //                 newPath: issue.fileName,
+      //                 newLine: String(issue.lineNumber),
+      //               },
+      //             },
+      //           );
+      //           results.push(discussion);
+      //         } else {
+      //           const note = await api.MergeRequestNotes.create(
+      //             projectId,
+      //             id,
+      //             body,
+      //           );
+      //           results.push(note);
+      //         }
+      //       } catch (error) {
+      //         console.error(
+      //           `Error posting MR discussion for issue "${issue.description}":`,
+      //           error,
+      //         );
+      //       }
+      //     }
+
+      //     return results;
+      //   },
+      // );
+
+      return postMrReviews;
     }
   },
 );
