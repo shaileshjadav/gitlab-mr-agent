@@ -7,7 +7,7 @@ import JavaScript from "tree-sitter-javascript";
 const REPO_ROOT = path.resolve(process.cwd(), "repo/popconssvc");
 const OUT_FILE = path.resolve(process.cwd(), ".index/symbols.json");
 
-const SOURCE_EXTS = new Set([".js", ".jsx", ".mjs", ".cjs"]);
+export const SOURCE_EXTS = new Set([".js", ".jsx", ".mjs", ".cjs"]);
 
 // Directories that never hold first-party source
 const SKIP_DIRS = new Set([

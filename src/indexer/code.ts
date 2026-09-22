@@ -36,7 +36,7 @@ function header(record: CodeSymbol, targetPath: string): string {
   return [targetPath, shape, record.jsdoc].filter(Boolean).join("\n");
 }
 
-function toChunks(record: CodeSymbol): Chunk[] {
+export function toChunks(record: CodeSymbol): Chunk[] {
   const targetPath = targetPathOf(record);
   const parts = splitCode(record.content);
   const prefix = header(record, targetPath);

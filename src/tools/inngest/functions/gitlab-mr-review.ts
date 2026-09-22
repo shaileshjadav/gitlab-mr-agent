@@ -293,7 +293,7 @@ export const gitlabMRReview = inngest.createFunction(
       //   },
       // );
 
-      return postMrReviews;
+      // return postMrReviews;
     }
   },
 );
