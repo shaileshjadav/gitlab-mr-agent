@@ -29,7 +29,7 @@ export type FileExtension =
   | "rb"
   | "go";
 
-type LanguageName =
+export type LanguageName =
   | "python"
   | "javascript"
   | "typescript"
@@ -39,27 +39,24 @@ type LanguageName =
   | "ruby"
   | "go";
 
+export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
+  py: "python",
+  js: "javascript",
+  jsx: "javascript",
+  css: "css",
+  ts: "typescript",
+  tsx: "tsx",
+  php: "php",
+  rb: "ruby",
+  go: "go",
+};
+
 export interface PointOfInterest {
   node: SyntaxNode;
   label: string;
 }
 
 export class CodeParser {
-  private static readonly LANGUAGE_EXTENSION_MAP: Record<
-    FileExtension,
-    LanguageName
-  > = {
-    py: "python",
-    js: "javascript",
-    jsx: "javascript",
-    css: "css",
-    ts: "typescript",
-    tsx: "tsx",
-    php: "php",
-    rb: "ruby",
-    go: "go",
-  };
-
   private languageNames: LanguageName[];
   private languages: Map<LanguageName, Parser.Language> = new Map();
 
@@ -72,7 +69,7 @@ export class CodeParser {
           : [fileExtensions];
 
     this.languageNames = extensions
-      .map((ext) => CodeParser.LANGUAGE_EXTENSION_MAP[ext])
+      .map((ext) => LANGUAGE_EXTENSION_MAP[ext])
       .filter((name): name is LanguageName => Boolean(name));
 
     this.loadLanguages();
@@ -126,7 +123,7 @@ export class CodeParser {
   }
 
   parseCode(code: string, fileExtension: FileExtension): SyntaxNode | null {
-    const languageName = CodeParser.LANGUAGE_EXTENSION_MAP[fileExtension];
+    const languageName = LANGUAGE_EXTENSION_MAP[fileExtension];
     if (!languageName) {
       console.error(`Unsupported file type: ${fileExtension}`);
       return null;

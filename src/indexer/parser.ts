@@ -2,7 +2,14 @@ import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import Parser from "tree-sitter";
-import JavaScript from "tree-sitter-javascript";
+import { CodeChunker } from "./chunker.js";
+import {
+  CodeParser,
+  LANGUAGE_EXTENSION_MAP,
+  type FileExtension,
+  type LanguageName,
+} from "./codeParser.js";
+import { indexChunks, IndexOptions } from "./upsert.js";
 
 const REPO_ROOT = path.resolve(process.cwd(), "repo/popconssvc");
 const OUT_FILE = path.resolve(process.cwd(), ".index/symbols.json");
@@ -27,9 +34,6 @@ const SKIP_FILES = [
   /\.min\.js$/,
   /-bundle\.js$/,
 ];
-
-const parser = new Parser();
-parser.setLanguage(JavaScript as Parser.Language);
 
 export type SymbolKind =
   | "module"
@@ -66,17 +70,29 @@ export type CodeSymbol = {
   content: string;
 };
 
+export type CodeRecord = {
+  id: string;
+  startLine: number;
+  endLine: number;
+  code: string;
+  label: string;
+};
+
 export type ParsedFile = {
   path: string;
-  language: "javascript";
-  loc: number;
-  /** Module ids from `require(...)` and `import ... from ...` */
-  imports: string[];
-  /** Names attached to `module.exports` / `exports.x` / an ES `export` */
-  exports: string[];
-  symbols: CodeSymbol[];
-  /** tree-sitter recovered from a syntax error somewhere in this file */
-  has_error: boolean;
+  ext: FileExtension;
+  // loc: number;
+  // startLine: number;
+  // endLine: number;
+  labels: any[];
+  comments: any[];
+  // /** Module ids from `require(...)` and `import ... from ...` */
+  // imports: string[];
+  // /** Names attached to `module.exports` / `exports.x` / an ES `export` */
+  // exports: string[];
+  // symbols: CodeSymbol[];
+  // /** tree-sitter recovered from a syntax error somewhere in this file */
+  // has_error: boolean;
 };
 
 const FUNCTION_VALUES = new Set(["arrow_function", "function_expression"]);
@@ -334,53 +350,80 @@ function collectSymbols(
 }
 
 /** An outline of the file, so a module record retrieves without carrying the whole source */
-function moduleRecord(file: ParsedFile): CodeSymbol {
-  const outline = file.symbols
-    .map(
-      (s) =>
-        `${s.kind} ${s.symbol}(${s.params.join(", ")})${s.exported ? " [exported]" : ""}`,
-    )
-    .join("\n");
+// function moduleRecord(file: ParsedFile): CodeSymbol {
+//   const outline = file.symbols
+//     .map(
+//       (s) =>
+//         `${s.kind} ${s.symbol}(${s.params.join(", ")})${s.exported ? " [exported]" : ""}`,
+//     )
+//     .join("\n");
 
-  return {
-    id: file.path,
-    path: file.path,
-    symbol: null,
-    kind: "module",
-    container: null,
-    exported: file.exports.length > 0,
-    is_async: false,
-    params: [],
-    signature: file.path,
-    jsdoc: null,
-    start_line: 1,
-    end_line: file.loc,
-    loc: file.loc,
-    content: [
-      `File: ${file.path}`,
-      `Lines: ${file.loc}`,
-      "",
-      `Requires: ${file.imports.join(", ") || "none"}`,
-      `Exports: ${file.exports.join(", ") || "none"}`,
-      "",
-      "Declarations:",
-      outline || "none",
-    ].join("\n"),
-  };
-}
+//   return {
+//     id: file.path,
+//     path: file.path,
+//     symbol: null,
+//     kind: "module",
+//     container: null,
+//     exported: file.exports.length > 0,
+//     is_async: false,
+//     params: [],
+//     signature: file.path,
+//     jsdoc: null,
+//     start_line: 1,
+//     end_line: file.loc,
+//     loc: file.loc,
+//     content: [
+//       `File: ${file.path}`,
+//       `Lines: ${file.loc}`,
+//       "",
+//       `Requires: ${file.imports.join(", ") || "none"}`,
+//       `Exports: ${file.exports.join(", ") || "none"}`,
+//       "",
+//       "Declarations:",
+//       outline || "none",
+//     ].join("\n"),
+//   };
+// }
 
 export function parseSource(filePath: string, source: string): ParsedFile {
-  const root = parser.parse(source).rootNode;
-  const exports = collectExports(root);
+  const rawExt = path.extname(filePath);
+  if (!SOURCE_EXTS.has(rawExt)) {
+    throw new Error(`unsupported source file extension: ${rawExt}`);
+  }
+  // CodeParser expects undotted extensions, and only knows "js"/"jsx" for
+  // this language family — .mjs/.cjs are ES/CommonJS variants of the same grammar.
+  const ext = (
+    rawExt === ".mjs" || rawExt === ".cjs" ? "js" : rawExt.slice(1)
+  ) as FileExtension;
+
+  const parser = new CodeParser([ext]);
+  const root = parser.parseCode(source, ext);
+  if (!root) {
+    throw new Error(`no grammar loaded for ${ext}, cannot parse ${filePath}`);
+  }
+  const labels = parser.extractPointsOfInterest(root, ext);
+  const comments = parser.extractComments(root, ext);
+
+  const parseLabels = labels.map((l) => ({
+    id: `${filePath}::${l.label}@${l.node.startPosition.row + 1}`,
+    startLine: l.node.startPosition.row + 1,
+    endLine: l.node.endPosition.row + 1,
+    code: source.slice(l.node.startIndex, l.node.endIndex),
+    label: l.label,
+  }));
+
+  const parseComments = comments.map((c) => ({
+    id: `${filePath}::comment@${c.node.startPosition.row + 1}`,
+    startLine: c.node.startPosition.row + 1,
+    endLine: c.node.endPosition.row + 1,
+    code: source.slice(c.node.startIndex, c.node.endIndex),
+  }));
 
   return {
     path: filePath,
-    language: "javascript",
-    loc: source.split(/\r?\n/).length,
-    imports: collectImports(root),
-    exports,
-    symbols: collectSymbols(filePath, source, root, new Set(exports)),
-    has_error: root.hasError,
+    ext,
+    labels: parseLabels,
+    comments: parseComments,
   };
 }
 
@@ -421,45 +464,63 @@ export async function parseRepo(
   );
 }
 
-/** Flat, embed-ready records: one per file plus one per declaration */
-export function toRecords(files: ParsedFile[]): CodeSymbol[] {
-  return files.flatMap((file) => [moduleRecord(file), ...file.symbols]);
+export async function indexCodeSymbols(
+  filePath: string = OUT_FILE,
+  options: IndexOptions = {},
+) {
+  const raw = await readFile(filePath, "utf8").catch(() => null);
+  if (raw === null) {
+    throw new Error(
+      `${path.relative(process.cwd(), filePath)} not found — run \`npm run parse\` first`,
+    );
+  }
+
+  const records: any = JSON.parse(raw);
+  if (records.length === 0) {
+    throw new Error(
+      `no records in ${path.relative(process.cwd(), filePath)} — run \`npm run parse\` first`,
+    );
+  }
+
+  const chunks = records.flatMap((item: ParsedFile) => {
+    const ext = item.ext;
+    const labels = item.labels;
+    const comments = item.comments;
+    const chunker = new CodeChunker(ext);
+    const chunks = labels.map((record) => {
+      const parts = chunker.chunk(record.code, 2000);
+      return parts;
+    });
+
+    return chunks;
+  });
+
+  // const byKind: Record<string, number> = {};
+
+  // for (const r of records) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1;
+
+  // console.log(
+  //   `${records.length} records -> ${chunks.length} chunks ` +
+  //     `(${Object.entries(byKind)
+  //       .sort((a, b) => b[1] - a[1])
+  //       .map(([k, v]) => `${k} ${v}`)
+  //       .join(", ")})`,
+  // );
+  // console.log("chunks", chunks);
+  await indexChunks(chunks, "code chunks", options);
 }
+/** Flat, embed-ready records: one per file plus one per declaration */
+// export function toRecords(files: ParsedFile[]): CodeSymbol[] {
+//   return files.flatMap((file) => [moduleRecord(file), ...file.symbols]);
+// }
 
 // `npm run parse` runs this file directly
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const files = await parseRepo();
-  const records = toRecords(files);
-
-  const byKind: Record<string, number> = {};
-  for (const r of records) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1;
 
   await mkdir(path.dirname(OUT_FILE), { recursive: true });
-  await writeFile(
-    OUT_FILE,
-    JSON.stringify(
-      {
-        repo: path.basename(REPO_ROOT),
-        root: path.relative(process.cwd(), REPO_ROOT).split(path.sep).join("/"),
-        file_count: files.length,
-        record_count: records.length,
-        records,
-      },
-      null,
-      2,
-    ),
-    "utf8",
-  );
-
-  console.log(`${files.length} files -> ${records.length} records`);
-  console.log(
-    Object.entries(byKind)
-      .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => `  ${k.padEnd(9)} ${v}`)
-      .join("\n"),
-  );
-
-  const failed = files.filter((f) => f.has_error).map((f) => f.path);
-  if (failed.length) console.log(`syntax errors in: ${failed.join(", ")}`);
-  console.log(`wrote ${path.relative(process.cwd(), OUT_FILE)}`);
+  await writeFile(OUT_FILE, JSON.stringify(files, null, 2), "utf8");
+  await indexCodeSymbols(OUT_FILE, {
+    reset: process.argv.includes("--reset"),
+  });
 }
