@@ -9,12 +9,33 @@ import {
   type FileExtension,
   type LanguageName,
 } from "./codeParser.js";
-import { indexChunks, IndexOptions } from "./upsert.js";
+import { indexChunks, type Chunk, type IndexOptions } from "./upsert.js";
+import { pointId } from "./chunk.js";
 
 const REPO_ROOT = path.resolve(process.cwd(), "repo/popconssvc");
 const OUT_FILE = path.resolve(process.cwd(), ".index/symbols.json");
 
-export const SOURCE_EXTS = new Set([".js", ".jsx", ".mjs", ".cjs"]);
+/**
+ * Dotted file extension -> the undotted extension CodeParser knows. Variants share a grammar:
+ * .mjs/.cjs are ES/CommonJS JavaScript, .mts/.cts the same for TypeScript.
+ */
+const EXT_TO_PARSER: Record<string, FileExtension> = {
+  ".js": "js",
+  ".mjs": "js",
+  ".cjs": "js",
+  ".jsx": "jsx",
+  ".ts": "ts",
+  ".mts": "ts",
+  ".cts": "ts",
+  ".tsx": "tsx",
+  ".py": "py",
+  ".php": "php",
+  ".rb": "rb",
+  ".go": "go",
+  ".css": "css",
+};
+
+export const SOURCE_EXTS = new Set(Object.keys(EXT_TO_PARSER));
 
 // Directories that never hold first-party source
 const SKIP_DIRS = new Set([
@@ -25,14 +46,24 @@ const SKIP_DIRS = new Set([
   "build",
   ".husky",
   ".vscode",
+  // Python virtualenvs and caches
+  "venv",
+  ".venv",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  // Go modules and Composer/Bundler dependencies
+  "vendor",
 ]);
 
 // Vendored and generated bundles carry no review signal — the three swagger-ui
 // files alone are 1.6 MB and account for most of the nodes in the whole repo
 const SKIP_FILES = [
   /(^|\/)docs\/api\/swagger-ui/,
-  /\.min\.js$/,
+  /\.min\.(js|css)$/,
   /-bundle\.js$/,
+  // Type declarations are generated or third-party, and hold no implementation to review
+  /\.d\.[cm]?ts$/,
 ];
 
 export type SymbolKind =
@@ -390,11 +421,7 @@ export function parseSource(filePath: string, source: string): ParsedFile {
   if (!SOURCE_EXTS.has(rawExt)) {
     throw new Error(`unsupported source file extension: ${rawExt}`);
   }
-  // CodeParser expects undotted extensions, and only knows "js"/"jsx" for
-  // this language family — .mjs/.cjs are ES/CommonJS variants of the same grammar.
-  const ext = (
-    rawExt === ".mjs" || rawExt === ".cjs" ? "js" : rawExt.slice(1)
-  ) as FileExtension;
+  const ext = EXT_TO_PARSER[rawExt]!;
 
   const parser = new CodeParser([ext]);
   const root = parser.parseCode(source, ext);
@@ -482,17 +509,32 @@ export async function indexCodeSymbols(
     );
   }
 
-  const chunks = records.flatMap((item: ParsedFile) => {
-    const ext = item.ext;
-    const labels = item.labels;
-    const comments = item.comments;
-    const chunker = new CodeChunker(ext);
-    const chunks = labels.map((record) => {
-      const parts = chunker.chunk(record.code, 2000);
-      return parts;
-    });
+  const chunks: Chunk[] = records.flatMap((item: ParsedFile) => {
+    const chunker = new CodeChunker(item.ext);
 
-    return chunks;
+    return item.labels.flatMap((label) => {
+      const parts = Object.values(chunker.chunk(label.code, 2000)).filter(
+        (text) => text.trim().length > 0,
+      );
+
+      return parts.map((text, index) => ({
+        id: pointId(`${label.id}#${index}`),
+        text: `${item.path}::${label.label}\n\n${text}`,
+        payload: {
+          target_path: item.path,
+          page_type: "code_symbol",
+          title: label.label,
+          path: item.path,
+          kind: label.label,
+          language: item.ext,
+          start_line: label.startLine,
+          end_line: label.endLine,
+          chunk_index: index,
+          chunk_count: parts.length,
+          content: text,
+        },
+      }));
+    });
   });
 
   // const byKind: Record<string, number> = {};
@@ -507,6 +549,8 @@ export async function indexCodeSymbols(
   //       .join(", ")})`,
   // );
   // console.log("chunks", chunks);
+  console.log(`${records.length} files -> ${chunks.length} chunks`);
+  // One call, not one per file: with `reset` each call would drop the collection again
   await indexChunks(chunks, "code chunks", options);
 }
 /** Flat, embed-ready records: one per file plus one per declaration */
