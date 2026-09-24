@@ -1,12 +1,11 @@
 import path from "node:path";
 import {
   parseSource,
-  toRecords,
+  toChunks,
   SOURCE_EXTS,
   type ParsedFile,
 } from "./parser.js";
-import { toChunks } from "./code.js";
-import { indexChunks, type Chunk } from "./upsert.js";
+import { indexChunks } from "./upsert.js";
 import { qdrant, COLLECTION_NAME } from "../store/qdrant.js";
 
 export type ChangedFileStatus = "added" | "modified" | "deleted" | "renamed";
@@ -19,7 +18,7 @@ export type ChangedFile = {
   content: string | null;
 };
 
-/** Only tree-sitter-javascript's grammar can parse this file into symbols */
+/** A file one of the installed tree-sitter grammars can parse into symbols */
 export function isIndexableSource(fileName: string): boolean {
   return SOURCE_EXTS.has(path.extname(fileName));
 }
@@ -65,9 +64,12 @@ export async function indexMergeRequestChanges(files: ChangedFile[]) {
     parsedFiles.push(parseSource(file.fileName, file.content));
   }
 
-  for (const filePath of removedPaths) await removePath(filePath);
+  // Chunk ids carry the start line, so an edited file's old chunks would not be overwritten
+  // by the new ones — clear every re-indexed path too, not just deleted and renamed ones
+  const stalePaths = [...removedPaths, ...parsedFiles.map((f) => f.path)];
+  for (const filePath of stalePaths) await removePath(filePath);
 
-  const chunks: Chunk[] = toRecords(parsedFiles).flatMap(toChunks);
+  const chunks = toChunks(parsedFiles);
   if (chunks.length > 0) await indexChunks(chunks, "mr chunks");
 
   return {

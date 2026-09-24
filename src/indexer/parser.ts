@@ -380,42 +380,6 @@ function collectSymbols(
   return symbols;
 }
 
-/** An outline of the file, so a module record retrieves without carrying the whole source */
-// function moduleRecord(file: ParsedFile): CodeSymbol {
-//   const outline = file.symbols
-//     .map(
-//       (s) =>
-//         `${s.kind} ${s.symbol}(${s.params.join(", ")})${s.exported ? " [exported]" : ""}`,
-//     )
-//     .join("\n");
-
-//   return {
-//     id: file.path,
-//     path: file.path,
-//     symbol: null,
-//     kind: "module",
-//     container: null,
-//     exported: file.exports.length > 0,
-//     is_async: false,
-//     params: [],
-//     signature: file.path,
-//     jsdoc: null,
-//     start_line: 1,
-//     end_line: file.loc,
-//     loc: file.loc,
-//     content: [
-//       `File: ${file.path}`,
-//       `Lines: ${file.loc}`,
-//       "",
-//       `Requires: ${file.imports.join(", ") || "none"}`,
-//       `Exports: ${file.exports.join(", ") || "none"}`,
-//       "",
-//       "Declarations:",
-//       outline || "none",
-//     ].join("\n"),
-//   };
-// }
-
 export function parseSource(filePath: string, source: string): ParsedFile {
   const rawExt = path.extname(filePath);
   if (!SOURCE_EXTS.has(rawExt)) {
@@ -502,16 +466,28 @@ export async function indexCodeSymbols(
     );
   }
 
-  const records: any = JSON.parse(raw);
+  const records: ParsedFile[] = JSON.parse(raw);
   if (records.length === 0) {
     throw new Error(
       `no records in ${path.relative(process.cwd(), filePath)} — run \`npm run parse\` first`,
     );
   }
 
-  const chunks: Chunk[] = records.flatMap((item: ParsedFile) => {
+  const chunks = toChunks(records);
+  console.log(`${records.length} files -> ${chunks.length} chunks`);
+  // One call, not one per file: with `reset` each call would drop the collection again
+  await indexChunks(chunks, "code chunks", options);
+}
+
+/**
+ * Embed-ready chunks for parsed files, one or more per point of interest. Shared by the
+ * whole-repo indexer and the MR indexer, so records from either are indistinguishable to search.
+ */
+export function toChunks(files: ParsedFile[]): Chunk[] {
+  return files.flatMap((item) => {
     const chunker = new CodeChunker(item.ext);
 
+    // `chunker.chunk` returns a { [n]: text } map, not Chunk objects, so shape them here
     return item.labels.flatMap((label) => {
       const parts = Object.values(chunker.chunk(label.code, 2000)).filter(
         (text) => text.trim().length > 0,
@@ -536,27 +512,7 @@ export async function indexCodeSymbols(
       }));
     });
   });
-
-  // const byKind: Record<string, number> = {};
-
-  // for (const r of records) byKind[r.kind] = (byKind[r.kind] ?? 0) + 1;
-
-  // console.log(
-  //   `${records.length} records -> ${chunks.length} chunks ` +
-  //     `(${Object.entries(byKind)
-  //       .sort((a, b) => b[1] - a[1])
-  //       .map(([k, v]) => `${k} ${v}`)
-  //       .join(", ")})`,
-  // );
-  // console.log("chunks", chunks);
-  console.log(`${records.length} files -> ${chunks.length} chunks`);
-  // One call, not one per file: with `reset` each call would drop the collection again
-  await indexChunks(chunks, "code chunks", options);
 }
-/** Flat, embed-ready records: one per file plus one per declaration */
-// export function toRecords(files: ParsedFile[]): CodeSymbol[] {
-//   return files.flatMap((file) => [moduleRecord(file), ...file.symbols]);
-// }
 
 // `npm run parse` runs this file directly
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
