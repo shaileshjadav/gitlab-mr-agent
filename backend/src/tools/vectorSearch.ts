@@ -48,10 +48,11 @@ const argsSchema = z.object({
   page_type: z.enum(PAGE_TYPES).nullish(),
 });
 
-export const vectorSearch = tool({
+/** Bound to one repo's collection, since each repo is indexed into its own */
+export const createVectorSearch = (collectionName: string) => tool({
   name: "vector_search",
   description:
-    "Semantic search over the popconssvc codebase wiki. Returns the most relevant documentation " +
+    `Semantic search over the ${collectionName} codebase wiki. Returns the most relevant documentation ` +
     "chunks with their source file paths. Use this to locate code before reviewing it.",
   parameters,
   strict: false,
@@ -66,7 +67,7 @@ export const vectorSearch = tool({
       ? { must: [{ key: "page_type", match: { value: page_type } }] }
       : undefined;
 
-    const hits = await search(query, limit ?? 5, filter);
+    const hits = await search(collectionName, query, limit ?? 5, filter);
 
     if (hits.length === 0) return "No matches found.";
 

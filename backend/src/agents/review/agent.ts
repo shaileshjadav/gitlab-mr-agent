@@ -58,7 +58,7 @@ export const reviewAgent = new Agent({
     "When developers submit code, you will analyze the changes and provide comments on any issues found, such as bugs, breaking changes, security vulnerabilities, Code quality issues, Performance concerns, Best practice violations or any other potential problems." +
     "Each time USER send a message with changes and context do review and give needful comments of merge request." +
     "For every issue, set fileName to the exact new_path of the file it belongs to (as given in the Changes input) and lineNumber to the corresponding new-file line number, so comments can be posted inline on the correct diff line.",
-  // tools: [vectorSearch] from ../tools/vectorSearch.js — not wired up yet
+  // tools: [createVectorSearch(collectionName)] from ../tools/vectorSearch.js — not wired up yet
   model: process.env.LLM_MODEL,
   outputType: CodeIssuesOutputSchema,
 });

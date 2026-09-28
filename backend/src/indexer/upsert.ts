@@ -2,7 +2,6 @@ import {
   qdrant,
   ensureCollection,
   recreateCollection,
-  COLLECTION_NAME,
   EMBED_DIMS,
 } from "../store/qdrant.js";
 import { embed } from "./embedder.js";
@@ -24,21 +23,26 @@ export type Chunk = {
 export type IndexOptions = {
   /** Drop the collection first, so it ends up holding only this run's chunks */
   reset?: boolean;
+  /** Qdrant collection to write into; defaults to `COLLECTION_NAME` */
+  collectionName?: string;
 };
 
 export async function indexChunks(
   chunks: Chunk[],
   label = "chunks",
-  { reset = false }: IndexOptions = {},
+  { reset = false, collectionName }: IndexOptions = {},
 ): Promise<void> {
-  if (reset) await recreateCollection(COLLECTION_NAME, EMBED_DIMS);
-  else await ensureCollection(COLLECTION_NAME, EMBED_DIMS);
+  if (!collectionName) throw new Error("collection name is required");
+  if (!EMBED_DIMS) throw new Error("vector size is required");
+
+  if (reset) await recreateCollection(collectionName, EMBED_DIMS);
+  else await ensureCollection(collectionName, EMBED_DIMS);
 
   for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
     const batch = chunks.slice(i, i + BATCH_SIZE);
     const vectors = await embed(batch.map((c) => c.text));
 
-    await qdrant.upsert(COLLECTION_NAME, {
+    await qdrant.upsert(collectionName, {
       wait: true,
       points: batch.map((chunk, j) => ({
         id: chunk.id,
@@ -52,6 +56,6 @@ export async function indexChunks(
     );
   }
 
-  const info = await qdrant.getCollection(COLLECTION_NAME);
-  console.log(`done, "${COLLECTION_NAME}" holds ${info.points_count} points`);
+  const info = await qdrant.getCollection(collectionName);
+  console.log(`done, "${collectionName}" holds ${info.points_count} points`);
 }

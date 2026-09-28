@@ -6,7 +6,7 @@ import {
   type ParsedFile,
 } from "./parser.js";
 import { indexChunks } from "./upsert.js";
-import { qdrant, COLLECTION_NAME } from "../store/qdrant.js";
+import { qdrant } from "../store/qdrant.js";
 
 export type ChangedFileStatus = "added" | "modified" | "deleted" | "renamed";
 
@@ -24,8 +24,15 @@ export function isIndexableSource(fileName: string): boolean {
 }
 
 /** Drops every chunk stored under this path, so a deleted or renamed-away file stops surfacing in search */
-async function removePath(filePath: string): Promise<void> {
-  await qdrant.delete(COLLECTION_NAME, {
+async function removePath(
+  collectionName: string,
+  filePath: string,
+): Promise<void> {
+  // A repo's first MR can arrive before its collection exists — nothing to remove then
+  const exists = await qdrant.collectionExists(collectionName);
+  if (!exists.exists) return;
+
+  await qdrant.delete(collectionName, {
     wait: true,
     filter: { must: [{ key: "path", match: { value: filePath } }] },
   });
@@ -37,7 +44,10 @@ async function removePath(filePath: string): Promise<void> {
  * Reuses the same chunker the whole-repo indexer uses, so MR-time and repo-time records
  * are indistinguishable to search.
  */
-export async function indexMergeRequestChanges(files: ChangedFile[]) {
+export async function indexMergeRequestChanges(
+  files: ChangedFile[],
+  collectionName: string,
+) {
   const removedPaths: string[] = [];
   const parsedFiles: ParsedFile[] = [];
   const skipped: string[] = [];
@@ -67,10 +77,12 @@ export async function indexMergeRequestChanges(files: ChangedFile[]) {
   // Chunk ids carry the start line, so an edited file's old chunks would not be overwritten
   // by the new ones — clear every re-indexed path too, not just deleted and renamed ones
   const stalePaths = [...removedPaths, ...parsedFiles.map((f) => f.path)];
-  for (const filePath of stalePaths) await removePath(filePath);
+  for (const filePath of stalePaths)
+    await removePath(collectionName, filePath);
 
   const chunks = toChunks(parsedFiles);
-  if (chunks.length > 0) await indexChunks(chunks, "mr chunks");
+  if (chunks.length > 0)
+    await indexChunks(chunks, "mr chunks", { collectionName });
 
   return {
     indexedFiles: parsedFiles.length,

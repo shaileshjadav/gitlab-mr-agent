@@ -2,7 +2,6 @@ import { QdrantClient } from "@qdrant/js-client-rest";
 import * as dotenv from "dotenv";
 dotenv.config();
 
-export const COLLECTION_NAME = process.env.QDRANT_COLLECTION ?? "popconssvc";
 export const EMBED_DIMS = Number(process.env.EMBED_DIMS ?? 768);
 
 export const qdrant = new QdrantClient({
@@ -13,9 +12,12 @@ export const qdrant = new QdrantClient({
 
 // Creates the collection if it is not there yet, so callers can run this on every boot
 export async function ensureCollection(
-  name: string = COLLECTION_NAME,
+  name: string,
   size: number = EMBED_DIMS,
 ) {
+  if (!name) throw new Error("collection name is required");
+  if (!size) throw new Error("vector size is required");
+
   const exists = await qdrant.collectionExists(name);
   if (exists.exists) {
     console.log(`collection "${name}" already exists`);
@@ -32,9 +34,12 @@ export async function ensureCollection(
 // hash of their natural key, so re-indexing overwrites its own but never removes what another
 // source left behind — this is the only way to get a single-source collection.
 export async function recreateCollection(
-  name: string = COLLECTION_NAME,
+  name: string,
   size: number = EMBED_DIMS,
 ) {
+  if (!name) throw new Error("collection name is required");
+  if (!size) throw new Error("vector size is required");
+
   const exists = await qdrant.collectionExists(name);
   if (exists.exists) {
     await qdrant.deleteCollection(name);

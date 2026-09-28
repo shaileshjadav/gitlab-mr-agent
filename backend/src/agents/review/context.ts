@@ -20,13 +20,15 @@ export type RetrievedContext = {
  * Not every file is indexed, so fall back to an unfiltered search.
  */
 export async function retrieveContext(
+  collectionName: string,
   fileName: string,
   query: string,
 ): Promise<RetrievedContext> {
   const filter = { must: [{ key: "target_path", match: { text: fileName } }] };
 
-  const scoped = await search(query, 10, filter);
-  const matches = scoped.length > 0 ? scoped : await search(query, 5);
+  const scoped = await search(collectionName, query, 10, filter);
+  const matches =
+    scoped.length > 0 ? scoped : await search(collectionName, query, 5);
 
   return {
     matches,

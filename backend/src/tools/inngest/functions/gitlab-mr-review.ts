@@ -42,9 +42,14 @@ export const gitlabMRReview = inngest.createFunction(
         async () => {
           try {
             // Fetch the merge request details from GitLab API
-            const mrDetails = await api.MergeRequests.show(projectId, id);
+            const [mrDetails, project] = await Promise.all([
+              api.MergeRequests.show(projectId, id),
+              api.Projects.show(projectId),
+            ]);
             return {
               id: mrDetails.id,
+              // Each repo has its own collection, named exactly after the repo
+              collectionName: project.path as string,
               title: mrDetails.title,
               description: mrDetails.description,
               number: mrDetails.iid,
@@ -128,7 +133,11 @@ export const gitlabMRReview = inngest.createFunction(
 
             if (!query) continue;
 
-            const context = await retrieveContext(fileName, query);
+            const context = await retrieveContext(
+              mrDetails.collectionName,
+              fileName,
+              query,
+            );
             fullPrompt += reviewPrompt({
               context: context.text,
               diff: query,

@@ -66,6 +66,18 @@ const SKIP_FILES = [
   /\.d\.[cm]?ts$/,
 ];
 
+/**
+ * Whether a repo-relative posix path is first-party source worth indexing. Applies the same
+ * rules `sourceFiles` does while walking disk, for callers that get a flat path list instead
+ * (e.g. a GitLab repository tree).
+ */
+export function isIndexablePath(rel: string): boolean {
+  if (!SOURCE_EXTS.has(path.posix.extname(rel))) return false;
+  if (rel.split("/").slice(0, -1).some((dir) => SKIP_DIRS.has(dir)))
+    return false;
+  return !SKIP_FILES.some((re) => re.test(rel));
+}
+
 export type SymbolKind =
   | "module"
   | "function"

@@ -40,9 +40,14 @@ export const gitlabMRIndexing = inngest.createFunction(
       "Fetch Merge Request Details",
       async () => {
         try {
-          const mrDetails = await api.MergeRequests.show(projectId, id);
+          const [mrDetails, project] = await Promise.all([
+            api.MergeRequests.show(projectId, id),
+            api.Projects.show(projectId),
+          ]);
           return {
             id: mrDetails.id,
+            // Each repo gets its own collection, named exactly after the repo
+            collectionName: project.path as string,
             number: mrDetails.iid,
             headSha: mrDetails.diff_refs?.head_sha ?? null,
           };
@@ -133,7 +138,8 @@ export const gitlabMRIndexing = inngest.createFunction(
 
     const result = await step.run(
       "Index Merge Request Changes",
-      async () => indexMergeRequestChanges(changedFiles),
+      async () =>
+        indexMergeRequestChanges(changedFiles, mrDetails.collectionName),
     );
 
     return result;
