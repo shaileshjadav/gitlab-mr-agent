@@ -1,8 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { redirect } from "next/navigation"
+import { getServerSession } from "next-auth"
 
 import { GitLabSignIn } from "@/components/gitlab-sign-in"
 import { Badge } from "@/components/ui/badge"
+import { authOptions } from "@/lib/auth"
 
 export const metadata: Metadata = {
   title: "Sign in · MR Agent",
@@ -39,7 +42,20 @@ function DiffPattern() {
   )
 }
 
-export default function LoginPage() {
+// Only allow same-origin relative paths so ?callbackUrl can't redirect off-site.
+function safeCallbackUrl(value: string | string[] | undefined) {
+  const url = Array.isArray(value) ? value[0] : value
+  return url?.startsWith("/") && !url.startsWith("//") ? url : "/"
+}
+
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { callbackUrl, error } = await searchParams
+  const redirectTo = safeCallbackUrl(callbackUrl)
+
+  if (await getServerSession(authOptions)) {
+    redirect(redirectTo)
+  }
+
   return (
     <div className="grid min-h-svh flex-1 bg-background text-foreground lg:grid-cols-[2fr_1fr]">
       <section className="relative hidden items-center justify-center overflow-hidden bg-muted/40 px-8 lg:flex">
@@ -66,8 +82,16 @@ export default function LoginPage() {
               Welcome back, let&apos;s start reviewing.
             </p>
           </div>
+          {error && (
+            <p
+              role="alert"
+              className="mt-6 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-center text-sm text-destructive"
+            >
+              Sign-in failed. Please try again.
+            </p>
+          )}
           <div className="mt-6">
-            <GitLabSignIn />
+            <GitLabSignIn callbackUrl={redirectTo} />
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             New to MR Agent?{" "}

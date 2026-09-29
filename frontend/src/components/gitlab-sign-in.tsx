@@ -1,19 +1,8 @@
 "use client"
 
-import { ChevronDownIcon } from "lucide-react"
+import { signIn } from "next-auth/react"
 
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"
-
-// Placeholder until the backend exposes a GitLab OAuth route.
-const GITLAB_AUTH_URL = `${API_URL}/api/auth/gitlab`
 
 function GitLabIcon(props: React.ComponentProps<"svg">) {
   return (
@@ -23,43 +12,16 @@ function GitLabIcon(props: React.ComponentProps<"svg">) {
   )
 }
 
-export function GitLabSignIn() {
+export function GitLabSignIn({ callbackUrl = "/" }: { callbackUrl?: string }) {
   return (
-    <div className="flex w-full">
-      <Button
-        variant="outline"
-        size="lg"
-        className="h-10 flex-1 rounded-r-none border-r-0"
-        nativeButton={false}
-        render={<a href={GITLAB_AUTH_URL} />}
-      >
-        <GitLabIcon className="text-[#FC6D26]" />
-        Continue with GitLab
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon-lg"
-              className="h-10 w-10 rounded-l-none"
-              aria-label="More GitLab sign-in options"
-            />
-          }
-        >
-          <ChevronDownIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem render={<a href={GITLAB_AUTH_URL} />}>
-            GitLab.com
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            render={<a href={`${GITLAB_AUTH_URL}?instance=self-managed`} />}
-          >
-            Self-managed GitLab
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+    <Button
+      variant="outline"
+      size="lg"
+      className="h-10 w-full"
+      onClick={() => signIn("gitlab", { callbackUrl })}
+    >
+      <GitLabIcon className="text-[#FC6D26]" />
+      Continue with GitLab
+    </Button>
   )
 }
