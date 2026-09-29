@@ -2,19 +2,28 @@
 
 import { redirect } from "next/navigation"
 
-import { connectRepositories } from "@/lib/repositories"
+import { ApiError } from "@/lib/api"
+import { connectRepositories, type ConnectFailure } from "@/lib/repositories"
 import { getAccessToken } from "@/lib/session"
 
-// Saves the repositories picked on /repositories/connect.
-export async function saveConnectedRepositoriesAction(providerRepoIds: string[]) {
+export type SaveResult =
+  | { ok: true; failures: ConnectFailure[] }
+  | { ok: false; message: string }
+
+// Saves the repositories picked on /repositories/connect; the backend adds a webhook to each.
+export async function saveConnectedRepositoriesAction(providerRepoIds: string[]): Promise<SaveResult> {
   const token = await getAccessToken()
   if (!token) redirect("/login?callbackUrl=/repositories/connect")
 
   try {
-    await connectRepositories(token, providerRepoIds)
-    return { ok: true }
-  } catch {
+    const { failures } = await connectRepositories(token, providerRepoIds)
+    return { ok: true, failures }
+  } catch (error) {
     // Already logged by the api interceptor.
-    return { ok: false }
+    const message =
+      error instanceof ApiError && error.status === 503
+        ? "Webhooks aren't configured on the server yet (WEBHOOK_BASE_URL)."
+        : "Couldn't save your selection. Please try again."
+    return { ok: false, message }
   }
 }

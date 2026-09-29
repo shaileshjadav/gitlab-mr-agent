@@ -8,8 +8,9 @@ export const authOptions: NextAuthOptions = {
     GitlabProvider({
       clientId: process.env.GITLAB_CLIENT_ID!,
       clientSecret: process.env.GITLAB_CLIENT_SECRET!,
-      // read_api lets the backend list the user's projects; both scopes must be enabled on the GitLab app.
-      authorization: { params: { scope: "read_user read_api" } },
+      // api: list the user's projects and create webhooks on the ones they connect.
+      // Both scopes must be enabled on the GitLab app.
+      authorization: { params: { scope: "read_user api" } },
     }),
   ],
   pages: {

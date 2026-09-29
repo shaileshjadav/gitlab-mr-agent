@@ -33,8 +33,19 @@ export async function fetchAvailableRepositories(token: string) {
   return data
 }
 
-// Replaces the user's connected repositories with exactly these GitLab project ids.
+// Why the backend couldn't add its webhook to a repo (so the repo wasn't connected).
+export type ConnectFailure = {
+  providerRepoId: string
+  pathWithNamespace: string
+  error: "insufficient_role" | "insufficient_scope" | "not_found" | "failed"
+}
+
+// Connects exactly these GitLab project ids and adds a webhook to each; repos whose webhook failed are in `failures`.
 export async function connectRepositories(token: string, providerRepoIds: string[]) {
-  const { data } = await api.put<Repository[]>("/api/repositories", { providerRepoIds }, gitlabBacked(token))
+  const { data } = await api.put<{ repositories: Repository[]; failures: ConnectFailure[] }>(
+    "/api/repositories",
+    { providerRepoIds },
+    gitlabBacked(token),
+  )
   return data
 }

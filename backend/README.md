@@ -127,7 +127,8 @@ All endpoints take `Authorization: Bearer <GitLab OAuth access token>`. The back
 | `POST` | `/api/users/upsert` | GitLab token | Create or refresh the signed-in user. Called by the frontend (NextAuth `signIn` callback) after every GitLab login. Does not touch repositories. |
 | `GET` | `/api/repositories` | GitLab token + registered user | The user's **connected** repositories, from the database. |
 | `GET` | `/api/repositories/available` | GitLab token + registered user | GitLab projects the user **could** connect, fetched live (not stored), each with a `connected` flag. |
-| `PUT` | `/api/repositories` | GitLab token + registered user | Body `{ "providerRepoIds": ["123", ...] }`. Sets the connected repositories to exactly this selection and returns them. `403` with `unknownIds` if any id isn't one of the user's GitLab projects. |
+| `PUT` | `/api/repositories` | GitLab token + registered user | Body `{ "providerRepoIds": ["123", ...] }`. Sets the connected repositories to this selection, adding a webhook to each (see [Webhooks](#webhooks)). Returns `{ repositories, failures }`; repos whose webhook couldn't be created are in `failures` and not connected. `403` with `unknownIds` if any id isn't one of the user's GitLab projects; `503` if `WEBHOOK_BASE_URL` is unset. |
+| `POST` | `/api/webhooks/gitlab` | Per-repo webhook secret (`X-Gitlab-Token`) | Receives GitLab merge request and push events. Called by GitLab, not users. |
 
 Routes behind "registered user" also run `requireUser`, which returns `403` if the user has never signed in.
 
@@ -143,6 +144,25 @@ Tables:
 - `repositories`: one row per project, shared by all users, unique on `(provider, provider_repo_id)`.
 - `user_repositories`: which user connected which repository. Each save rewrites it to match the selection exactly.
 
+### Webhooks
+
+Saving a selection also sets up a GitLab project webhook on each newly connected repository, with **merge request events** and **push events** enabled, pointing at `WEBHOOK_BASE_URL/api/webhooks/gitlab`.
+
+- **Permissions:** creating a hook needs the OAuth `api` scope and the **Maintainer or Owner** role on the project. Repos where GitLab refuses (e.g. the user is only a Developer) come back in `failures` with a reason and stay unconnected.
+- **One hook per repository**, shared by every user who connects it: created by the first user, and deleted (with the disconnecting user's token) when the last user disconnects the repo. `repositories.webhook_id` records it.
+- **Secrets:** every hook gets its own random secret token. Only its SHA-256 (`webhook_secret_hash`) is stored; incoming requests are rejected with `401` unless `X-Gitlab-Token` matches the hash for the payload's project.
+- **Events → Inngest:** a merge request that is opened, reopened, or updated with new commits (`action: update` + `oldrev`) sends `gitlab/mergeRequest.review`, which triggers the existing review function. Other MR actions (close, approve, label changes…) are ignored. Push events are forwarded as `gitlab/push.received` (no function consumes it yet).
+
+**Local development:** gitlab.com can't reach `localhost`, so expose the backend with a tunnel and set its HTTPS URL:
+
+```bash
+ngrok http 3000
+# .env
+WEBHOOK_BASE_URL=https://<your-subdomain>.ngrok-free.app
+```
+
+Hooks store the URL at creation time. If your tunnel URL changes, disconnect and reconnect the repositories (or edit the hook URL in GitLab → Settings → Webhooks).
+
 ### Code layout
 
 The API follows a routes → controllers → models split, with services for logic that spans a util and a model:
@@ -153,10 +173,11 @@ src/
 │   ├── routes/          # URL → middleware/controller wiring; index.ts is mounted at /api
 │   ├── middlewares/     # authenticate.ts: requireGitLabToken, requireUser
 │   ├── controllers/     # HTTP handling: read request, call services/models, send response
-│   ├── services/        # repository.service.ts: list GitLab projects, validate + save the selection
+│   ├── services/        # repository.service.ts: list/validate/save selection + webhooks; webhook.service.ts: events → Inngest
 │   └── models/          # Database access via Prisma
 ├── store/db.ts          # Prisma client (PostgreSQL via @prisma/adapter-pg)
-└── util/gitlab.ts       # GitLab REST calls made with the user's OAuth token (user, projects)
+├── util/gitlab.ts       # GitLab REST calls made with the user's OAuth token (user, projects, hooks)
+└── util/secrets.ts      # Webhook secret generation and constant-time hash check
 ```
 
 To add a resource: create `models/<name>.model.ts`, `controllers/<name>.controller.ts`, `routes/<name>.routes.ts`, and register the router in `routes/index.ts`. Protect it with `router.use(requireGitLabToken, requireUser)`; the controller then reads `res.locals.user` and `res.locals.gitlabToken`.

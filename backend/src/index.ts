@@ -9,7 +9,8 @@ import { functions } from "./tools/inngest/functions/index.js";
 
 const app = express();
 
-app.use(express.json());
+// GitLab push payloads with many commits exceed express's 100kb default.
+app.use(express.json({ limit: "5mb" }));
 
 app.use("/api/inngest", serve({ client: inngest, functions }));
 app.use("/api", apiRouter);

@@ -81,3 +81,49 @@ export async function fetchGitLabProjects(token: string): Promise<GitLabProject[
   const byId = new Map([first, ...rest].flatMap((page) => page.projects).map((p) => [p.id, p]));
   return [...byId.values()];
 }
+
+// Why GitLab refused a webhook change, in terms the UI can show.
+export type GitLabHookError = "insufficient_role" | "insufficient_scope" | "not_found" | "failed";
+
+async function hookError(res: Response): Promise<GitLabHookError> {
+  if (res.status === 404) return "not_found";
+  if (res.status === 403) {
+    // Missing `api` scope is reported as {"error":"insufficient_scope"}; missing Maintainer role as a plain 403.
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    return body.error === "insufficient_scope" ? "insufficient_scope" : "insufficient_role";
+  }
+  return "failed";
+}
+
+// Adds a project webhook for merge request and push events. Needs the `api` scope and Maintainer role.
+export async function createGitLabProjectHook(
+  token: string,
+  projectId: string,
+  hook: { url: string; secretToken: string },
+): Promise<{ ok: true; hookId: string } | { ok: false; error: GitLabHookError }> {
+  const res = await fetch(`${GITLAB_URL}/api/v4/projects/${encodeURIComponent(projectId)}/hooks`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      url: hook.url,
+      token: hook.secretToken,
+      merge_requests_events: true,
+      push_events: true,
+      enable_ssl_verification: true,
+    }),
+  });
+  if (!res.ok) return { ok: false, error: await hookError(res) };
+
+  const { id } = z.object({ id: z.number() }).parse(await res.json());
+  return { ok: true, hookId: String(id) };
+}
+
+// Removes a project webhook; an already-deleted hook counts as success.
+export async function deleteGitLabProjectHook(token: string, projectId: string, hookId: string) {
+  const res = await fetch(
+    `${GITLAB_URL}/api/v4/projects/${encodeURIComponent(projectId)}/hooks/${encodeURIComponent(hookId)}`,
+    { method: "DELETE", headers: { authorization: `Bearer ${token}` } },
+  );
+  if (res.ok || res.status === 404) return { ok: true as const };
+  return { ok: false as const, error: await hookError(res) };
+}

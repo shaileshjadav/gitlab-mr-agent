@@ -8,7 +8,14 @@ import { SearchIcon } from "lucide-react"
 import { saveConnectedRepositoriesAction } from "@/app/repositories/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import type { AvailableRepository } from "@/lib/repositories"
+import type { AvailableRepository, ConnectFailure } from "@/lib/repositories"
+
+const FAILURE_REASONS: Record<ConnectFailure["error"], string> = {
+  insufficient_role: "you need the Maintainer or Owner role to add a webhook",
+  insufficient_scope: "sign out and sign in again to grant the api permission",
+  not_found: "the project wasn't found on GitLab",
+  failed: "GitLab rejected the webhook, please try again",
+}
 
 export function RepositoryPicker({ available }: { available: AvailableRepository[] }) {
   const router = useRouter()
@@ -17,7 +24,8 @@ export function RepositoryPicker({ available }: { available: AvailableRepository
   )
   const [query, setQuery] = useState("")
   const [saving, startSave] = useTransition()
-  const [saveError, setSaveError] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [failures, setFailures] = useState<ConnectFailure[]>([])
 
   const hasConnected = available.some((repo) => repo.connected)
 
@@ -49,11 +57,25 @@ export function RepositoryPicker({ available }: { available: AvailableRepository
   }
 
   function save() {
-    setSaveError(false)
+    setSaveError(null)
+    setFailures([])
     startSave(async () => {
-      const { ok } = await saveConnectedRepositoriesAction([...selected])
-      if (ok) router.push("/repositories")
-      else setSaveError(true)
+      const result = await saveConnectedRepositoriesAction([...selected])
+      if (!result.ok) {
+        setSaveError(result.message)
+        return
+      }
+      if (result.failures.length === 0) {
+        router.push("/repositories")
+        return
+      }
+      // The rest were saved; untick the repos that couldn't get a webhook and explain why.
+      setFailures(result.failures)
+      setSelected((prev) => {
+        const next = new Set(prev)
+        for (const failure of result.failures) next.delete(failure.providerRepoId)
+        return next
+      })
     })
   }
 
@@ -120,8 +142,28 @@ export function RepositoryPicker({ available }: { available: AvailableRepository
 
       {saveError && (
         <p role="alert" className="text-sm text-destructive">
-          Couldn&apos;t save your selection. Please try again.
+          {saveError}
         </p>
+      )}
+
+      {failures.length > 0 && (
+        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+          <p className="font-medium text-destructive">
+            {failures.length === 1 ? "1 repository wasn't" : `${failures.length} repositories weren't`} connected
+            because its webhook couldn&apos;t be created:
+          </p>
+          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+            {failures.map((failure) => (
+              <li key={failure.providerRepoId}>
+                <span className="font-mono text-foreground">{failure.pathWithNamespace}</span>:{" "}
+                {FAILURE_REASONS[failure.error]}
+              </li>
+            ))}
+          </ul>
+          <Link href="/repositories" className="mt-2 inline-block font-medium underline underline-offset-4">
+            Continue to repositories
+          </Link>
+        </div>
       )}
 
       <div className="flex items-center gap-3">

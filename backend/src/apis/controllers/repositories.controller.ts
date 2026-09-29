@@ -22,7 +22,8 @@ export async function listAvailableRepositories(_req: Request, res: Response<unk
   res.json(await listAvailableGitLabRepositories(res.locals.user.id, res.locals.gitlabToken));
 }
 
-// Sets the user's connected repositories to exactly the selected ones.
+// Sets the user's connected repositories to the selected ones and adds a webhook to each.
+// Responds { repositories, failures }: repos whose webhook couldn't be created are in `failures`, not connected.
 export async function connectRepositories(req: Request, res: Response<unknown, AuthLocals>) {
   const parsed = connectSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -35,10 +36,15 @@ export async function connectRepositories(req: Request, res: Response<unknown, A
     res.locals.gitlabToken,
     parsed.data.providerRepoIds,
   );
+
+  if (!result.ok && result.error === "webhook_url_not_configured") {
+    res.status(503).json({ error: "WEBHOOK_BASE_URL is not configured on the backend" });
+    return;
+  }
   if (!result.ok) {
     res.status(403).json({ error: "some repositories are not accessible", unknownIds: result.unknownIds });
     return;
   }
 
-  res.json(result.repositories);
+  res.json({ repositories: result.repositories, failures: result.failures });
 }

@@ -37,6 +37,10 @@ model Repository {
   webUrl            String   @map("web_url")
   defaultBranch     String?  @map("default_branch")
   visibility        String?
+  // Provider-side webhook MR Agent created on this repo (one per repo, shared by all its users).
+  webhookId         String?  @map("webhook_id")
+  // SHA-256 of the webhook's secret token; the plain token only ever lives on the provider.
+  webhookSecretHash String?  @map("webhook_secret_hash")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
