@@ -1,6 +1,6 @@
 # GitLab MR Agent
 
-An Inngest-powered agent that reviews GitLab merge requests and generates their descriptions using LLMs, with code indexed in Qdrant and traces exported to Jaeger via OpenTelemetry. It also exposes a small REST API (Express + Prisma/PostgreSQL) that the frontend calls to store signed-in users.
+An Inngest-powered agent that reviews GitLab merge requests and generates their descriptions using LLMs, with code indexed in Qdrant and traces exported to Jaeger via OpenTelemetry. It also exposes a small REST API (Express + Prisma/PostgreSQL) that the frontend calls to store signed-in users and their GitLab repositories.
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ An Inngest-powered agent that reviews GitLab merge requests and generates their 
 
 The app depends on four services. Start each in its own terminal (or with `-d` to run detached).
 
-### PostgreSQL (users database)
+### PostgreSQL (users and repositories)
 
 ```bash
 docker compose up -d
@@ -120,27 +120,46 @@ The server listens on `PORT` (default `3000`) and exposes the Inngest endpoint a
 
 ## REST API
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `POST` | `/api/users/upsert` | Create or refresh the signed-in user. Requires `Authorization: Bearer <GitLab OAuth access token>`. |
+All endpoints take `Authorization: Bearer <GitLab OAuth access token>`. The backend never trusts user data from the request: the `requireGitLabToken` middleware resolves the user by calling `GITLAB_URL/api/v4/user` with the token, and returns `401` if the token is missing or rejected.
 
-`/api/users/upsert` is called by the frontend (NextAuth `signIn` callback) after a successful GitLab login. The backend does not trust any user data from the request: it calls `GITLAB_URL/api/v4/user` with the token and stores whatever GitLab returns in the `users` table, keyed by `(provider, provider_account_id)`. Returns `401` if the token is missing or rejected by GitLab.
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/users/upsert` | GitLab token | Create or refresh the signed-in user. Called by the frontend (NextAuth `signIn` callback) after every GitLab login. Does not touch repositories. |
+| `GET` | `/api/repositories` | GitLab token + registered user | The user's **connected** repositories, from the database. |
+| `GET` | `/api/repositories/available` | GitLab token + registered user | GitLab projects the user **could** connect, fetched live (not stored), each with a `connected` flag. |
+| `PUT` | `/api/repositories` | GitLab token + registered user | Body `{ "providerRepoIds": ["123", ...] }`. Sets the connected repositories to exactly this selection and returns them. `403` with `unknownIds` if any id isn't one of the user's GitLab projects. |
+
+Routes behind "registered user" also run `requireUser`, which returns `403` if the user has never signed in.
+
+### Repositories
+
+MR Agent only works on repositories the user explicitly selects. GitLab OAuth can't scope a token to specific projects, so the selection is enforced by the app:
+
+1. After sign-in the frontend shows `/repositories/connect`, a checkbox list built from `GET /api/repositories/available`: every non-archived project the user is a **member** of, with any role from Guest up (`min_access_level=10`; personal, group, and shared projects, up to 2,000). Raise `MIN_ACCESS_LEVEL` in `src/util/gitlab.ts` (e.g. `30` for Developer+) to hide read-only projects; the page cap is there too. The OAuth app needs the `read_api` scope for this.
+2. Saving calls `PUT /api/repositories`. The backend re-fetches the user's projects from GitLab and only accepts ids from that list, so a user can never connect a project they aren't a member of. Metadata (name, default branch, visibility) is refreshed on every save.
+
+Tables:
+
+- `repositories`: one row per project, shared by all users, unique on `(provider, provider_repo_id)`.
+- `user_repositories`: which user connected which repository. Each save rewrites it to match the selection exactly.
 
 ### Code layout
 
-The API follows a routes → controllers → models split:
+The API follows a routes → controllers → models split, with services for logic that spans a util and a model:
 
 ```
 src/
 ├── apis/
-│   ├── routes/          # URL → controller wiring; index.ts is mounted at /api
-│   ├── controllers/     # HTTP handling: read request, call utils/models, send response
+│   ├── routes/          # URL → middleware/controller wiring; index.ts is mounted at /api
+│   ├── middlewares/     # authenticate.ts: requireGitLabToken, requireUser
+│   ├── controllers/     # HTTP handling: read request, call services/models, send response
+│   ├── services/        # repository.service.ts: list GitLab projects, validate + save the selection
 │   └── models/          # Database access via Prisma
 ├── store/db.ts          # Prisma client (PostgreSQL via @prisma/adapter-pg)
-└── util/gitlabUser.ts   # Resolves the GitLab user for an OAuth token
+└── util/gitlab.ts       # GitLab REST calls made with the user's OAuth token (user, projects)
 ```
 
-To add a resource: create `models/<name>.model.ts`, `controllers/<name>.controller.ts`, `routes/<name>.routes.ts`, and register the router in `routes/index.ts`.
+To add a resource: create `models/<name>.model.ts`, `controllers/<name>.controller.ts`, `routes/<name>.routes.ts`, and register the router in `routes/index.ts`. Protect it with `router.use(requireGitLabToken, requireUser)`; the controller then reads `res.locals.user` and `res.locals.gitlabToken`.
 
 ## Indexing the codebase
 

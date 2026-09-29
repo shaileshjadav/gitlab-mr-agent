@@ -1,0 +1,83 @@
+import { z } from "zod";
+
+import { mapWithConcurrency } from "./concurrency.js";
+
+const GITLAB_URL = process.env.GITLAB_URL ?? "https://gitlab.com";
+
+// GitLab roles: Guest 10, Planner 15, Reporter 20, Developer 30, Maintainer 40, Owner 50.
+// 10 = every project the user is a member of, whatever their role. Raise it (e.g. 30) to hide read-only projects.
+const MIN_ACCESS_LEVEL = 10;
+// Safety cap so one huge account can't make sign-in hang: 20 pages × 100 = 2,000 projects.
+const MAX_PROJECT_PAGES = 20;
+// Page requests in flight at once, to stay well within GitLab rate limits.
+const PAGE_CONCURRENCY = 5;
+
+const gitlabUserSchema = z.object({
+  id: z.number(),
+  username: z.string().nullish(),
+  name: z.string().nullish(),
+  email: z.string().nullish(),
+  avatar_url: z.string().nullish(),
+});
+
+const gitlabProjectSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  path_with_namespace: z.string(),
+  web_url: z.string(),
+  default_branch: z.string().nullish(),
+  visibility: z.string().nullish(),
+});
+
+export type GitLabUser = z.infer<typeof gitlabUserSchema>;
+export type GitLabProject = z.infer<typeof gitlabProjectSchema>;
+
+function gitlabGet(path: string, token: string) {
+  return fetch(`${GITLAB_URL}/api/v4${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
+// Resolves the user a GitLab OAuth token belongs to; returns null when GitLab rejects the token.
+export async function fetchGitLabUser(token: string): Promise<GitLabUser | null> {
+  const res = await gitlabGet("/user", token);
+  if (!res.ok) return null;
+
+  return gitlabUserSchema.parse(await res.json());
+}
+
+// Every non-archived project the token's user is a member of (personal, group, and shared), at MIN_ACCESS_LEVEL or above.
+// Page 1 tells us the page count (x-total-pages), then the rest are fetched in parallel.
+// `simple=true` returns ~5x less JSON and is 2-3x faster, and still includes every field we store.
+export async function fetchGitLabProjects(token: string): Promise<GitLabProject[]> {
+  async function fetchPage(page: number) {
+    const params = new URLSearchParams({
+      membership: "true",
+      min_access_level: String(MIN_ACCESS_LEVEL),
+      archived: "false",
+      simple: "true",
+      order_by: "last_activity_at",
+      per_page: "100",
+      page: String(page),
+    });
+
+    const res = await gitlabGet(`/projects?${params}`, token);
+    if (!res.ok) {
+      throw new Error(`GitLab projects request failed with ${res.status}`);
+    }
+
+    return {
+      projects: z.array(gitlabProjectSchema).parse(await res.json()),
+      totalPages: Number(res.headers.get("x-total-pages")) || 1,
+    };
+  }
+
+  const first = await fetchPage(1);
+  const lastPage = Math.min(first.totalPages, MAX_PROJECT_PAGES);
+  const remainingPages = Array.from({ length: lastPage - 1 }, (_, i) => i + 2);
+  const rest = await mapWithConcurrency(remainingPages, PAGE_CONCURRENCY, fetchPage);
+
+  // A project whose activity changes mid-fetch can move between pages, so dedupe by id.
+  const byId = new Map([first, ...rest].flatMap((page) => page.projects).map((p) => [p.id, p]));
+  return [...byId.values()];
+}

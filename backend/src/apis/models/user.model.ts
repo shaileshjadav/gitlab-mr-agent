@@ -9,6 +9,12 @@ export type UpsertUserInput = {
   avatarUrl?: string | null;
 };
 
+export function findUserByProviderAccount(provider: string, providerAccountId: string) {
+  return prisma.user.findUnique({
+    where: { provider_providerAccountId: { provider, providerAccountId } },
+  });
+}
+
 // Creates the user on first sign-in, refreshes profile fields and last_login_at after that.
 export function upsertUser({ provider, providerAccountId, ...fields }: UpsertUserInput) {
   return prisma.user.upsert({

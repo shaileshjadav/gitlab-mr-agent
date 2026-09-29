@@ -8,6 +8,8 @@ export const authOptions: NextAuthOptions = {
     GitlabProvider({
       clientId: process.env.GITLAB_CLIENT_ID!,
       clientSecret: process.env.GITLAB_CLIENT_SECRET!,
+      // read_api lets the backend list the user's projects; both scopes must be enabled on the GitLab app.
+      authorization: { params: { scope: "read_user read_api" } },
     }),
   ],
   pages: {
@@ -20,7 +22,7 @@ export const authOptions: NextAuthOptions = {
       if (!account?.access_token) return false
 
       try {
-        // The backend verifies the token with GitLab and reads the profile from there.
+        // The backend verifies the token with GitLab, reads the profile and syncs the user's repositories.
         await api.post("/api/users/upsert", undefined, {
           headers: { authorization: `Bearer ${account.access_token}` },
         })
@@ -29,6 +31,15 @@ export const authOptions: NextAuthOptions = {
         // Already logged by the api interceptor.
         return false
       }
+    },
+    // Keep the GitLab token inside the encrypted session cookie. It is not copied into `session`,
+    // so it never reaches the browser; server code reads it with getAccessToken().
+    async jwt({ token, account }) {
+      if (account) {
+        token.accessToken = account.access_token
+        token.expiresAt = account.expires_at
+      }
+      return token
     },
   },
   secret: process.env.NEXTAUTH_SECRET,

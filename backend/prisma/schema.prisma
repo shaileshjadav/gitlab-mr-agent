@@ -20,7 +20,42 @@ model User {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
+  repositories UserRepository[]
+
   @@unique([provider, providerAccountId])
   @@index([email])
   @@map("users")
+}
+
+// A repository on a git provider, shared by every user who has access to it.
+model Repository {
+  id                String   @id @default(uuid()) @db.Uuid
+  provider          String
+  providerRepoId    String   @map("provider_repo_id")
+  name              String
+  pathWithNamespace String   @map("path_with_namespace")
+  webUrl            String   @map("web_url")
+  defaultBranch     String?  @map("default_branch")
+  visibility        String?
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  users UserRepository[]
+
+  @@unique([provider, providerRepoId])
+  @@map("repositories")
+}
+
+// Which users can manage which repositories; rewritten from the provider on every sign-in.
+model UserRepository {
+  userId       String   @map("user_id") @db.Uuid
+  repositoryId String   @map("repository_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, repositoryId])
+  @@index([repositoryId])
+  @@map("user_repositories")
 }

@@ -1,11 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import { getServerSession } from "next-auth"
 
 import { GitLabSignIn } from "@/components/gitlab-sign-in"
 import { Badge } from "@/components/ui/badge"
-import { authOptions } from "@/lib/auth"
+import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
   title: "Sign in · MR Agent",
@@ -52,7 +51,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { callbackUrl, error } = await searchParams
   const redirectTo = safeCallbackUrl(callbackUrl)
 
-  if (await getServerSession(authOptions)) {
+  // Same check as proxy.ts, so an expired session stays here instead of bouncing back and forth.
+  if (await getAccessToken()) {
     redirect(redirectTo)
   }
 
