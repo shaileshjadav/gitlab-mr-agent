@@ -1,11 +1,11 @@
 # GitLab MR Agent
 
-An Inngest-powered agent that reviews GitLab merge requests and generates their descriptions using LLMs, with code indexed in Qdrant and traces exported to Jaeger via OpenTelemetry.
+An Inngest-powered agent that reviews GitLab merge requests and generates their descriptions using LLMs, with code indexed in Qdrant and traces exported to Jaeger via OpenTelemetry. It also exposes a small REST API (Express + Prisma/PostgreSQL) that the frontend calls to store signed-in users.
 
 ## Prerequisites
 
 - Node.js (v20+) and npm
-- Docker (for Inngest, Jaeger, and Qdrant)
+- Docker (for PostgreSQL, Inngest, Jaeger, and Qdrant)
 - Access to an OpenAI-compatible LLM endpoint (e.g. a local Ollama instance)
 - A GitLab personal access token
 
@@ -23,9 +23,23 @@ An Inngest-powered agent that reviews GitLab merge requests and generates their 
    cp .env.example .env
    ```
 
+   `npm install` also runs `prisma generate` (via `postinstall`), which writes the Prisma client to `src/generated/prisma` (git-ignored).
+
 ## Running dependencies
 
-The app depends on three services. Start each in its own terminal (or with `-d` to run detached).
+The app depends on four services. Start each in its own terminal (or with `-d` to run detached).
+
+### PostgreSQL (users database)
+
+```bash
+docker compose up -d
+```
+
+Starts Postgres 18 as `mr_agent_postgres` from `docker-compose.yml`, on host port **5433** (so it doesn't clash with another local Postgres on 5432). It matches the default `DATABASE_URL` in `.env.example`:
+
+```
+postgresql://mr_agent:mr_agent@localhost:5433/mr_agent?schema=public
+```
 
 ### Inngest (event orchestration)
 
@@ -55,6 +69,39 @@ docker run -p 6333:6333 -p 6334:6334 \
 
 Qdrant dashboard is available at http://localhost:6333/dashboard.
 
+## Database migrations (Prisma)
+
+The schema lives in `prisma/schema.prisma`, migrations in `prisma/migrations/`, and the Prisma CLI config in `prisma.config.ts` (it reads `DATABASE_URL` from `.env`).
+
+Apply existing migrations to a fresh local database (run this after `docker compose up -d`):
+
+```bash
+npm run db:migrate
+```
+
+After changing `prisma/schema.prisma`, create and apply a new migration, giving it a descriptive name:
+
+```bash
+npm run db:migrate -- --name add_repositories
+```
+
+This also regenerates the Prisma client. Commit the new folder under `prisma/migrations/`.
+
+In production / CI, apply committed migrations without prompting or generating new ones:
+
+```bash
+npm run db:deploy
+```
+
+Other useful commands:
+
+| Command | Description |
+| --- | --- |
+| `npm run db:generate` | Regenerate the Prisma client after a schema change (no DB access) |
+| `npm run db:studio` | Open Prisma Studio to browse/edit the data |
+| `npx prisma migrate status` | Show which migrations are applied |
+| `npx prisma migrate reset` | **Drop** the local database, re-apply all migrations (dev only, deletes all data) |
+
 ## Running the app
 
 Start the app in dev mode (auto-restarts on changes):
@@ -69,7 +116,31 @@ Or run it once:
 npm start
 ```
 
-The server listens on `PORT` (default `3000`) and exposes the Inngest endpoint at `/api/inngest`.
+The server listens on `PORT` (default `3000`) and exposes the Inngest endpoint at `/api/inngest` and the REST API under `/api`.
+
+## REST API
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/users/upsert` | Create or refresh the signed-in user. Requires `Authorization: Bearer <GitLab OAuth access token>`. |
+
+`/api/users/upsert` is called by the frontend (NextAuth `signIn` callback) after a successful GitLab login. The backend does not trust any user data from the request: it calls `GITLAB_URL/api/v4/user` with the token and stores whatever GitLab returns in the `users` table, keyed by `(provider, provider_account_id)`. Returns `401` if the token is missing or rejected by GitLab.
+
+### Code layout
+
+The API follows a routes → controllers → models split:
+
+```
+src/
+├── apis/
+│   ├── routes/          # URL → controller wiring; index.ts is mounted at /api
+│   ├── controllers/     # HTTP handling: read request, call utils/models, send response
+│   └── models/          # Database access via Prisma
+├── store/db.ts          # Prisma client (PostgreSQL via @prisma/adapter-pg)
+└── util/gitlabUser.ts   # Resolves the GitLab user for an OAuth token
+```
+
+To add a resource: create `models/<name>.model.ts`, `controllers/<name>.controller.ts`, `routes/<name>.routes.ts`, and register the router in `routes/index.ts`.
 
 ## Indexing the codebase
 
@@ -92,3 +163,7 @@ npm run index:code:reset
 | `npm run build` | Compile TypeScript to JavaScript |
 | `npm run typecheck` | Type-check without emitting output |
 | `npm run parse` | Run the standalone tree-sitter parser |
+| `npm run db:migrate` | Create/apply migrations in development (`prisma migrate dev`) |
+| `npm run db:deploy` | Apply committed migrations in production (`prisma migrate deploy`) |
+| `npm run db:generate` | Regenerate the Prisma client |
+| `npm run db:studio` | Open Prisma Studio |

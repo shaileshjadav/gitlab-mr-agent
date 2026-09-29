@@ -144,3 +144,6 @@ dist
 ## Repo directory
 repo/
 .index/symbols.json
+
+## Prisma generated client
+/src/generated/

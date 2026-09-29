@@ -1,0 +1,26 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// One row per external identity; the same person signing in with another provider gets a separate row.
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  provider          String
+  providerAccountId String   @map("provider_account_id")
+  username          String?
+  name              String?
+  email             String?
+  avatarUrl         String?  @map("avatar_url")
+  lastLoginAt       DateTime @default(now()) @map("last_login_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([provider, providerAccountId])
+  @@index([email])
+  @@map("users")
+}
