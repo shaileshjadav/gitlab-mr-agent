@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth"
 import { LayoutListIcon, PlusIcon } from "lucide-react"
 
 import { RepositoryMenu, UserMenu } from "@/components/app-sidebar-items"
+import { Logo } from "@/components/logo"
 import {
   Sidebar,
   SidebarContent,
@@ -38,8 +39,8 @@ export async function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <Link href="/repositories" className="px-2 py-1 text-sm font-semibold">
-          Codesight
+        <Link href="/repositories" className="px-2 py-1 text-sm">
+          <Logo />
         </Link>
       </SidebarHeader>
 
