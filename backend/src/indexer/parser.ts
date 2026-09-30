@@ -33,6 +33,7 @@ const EXT_TO_PARSER: Record<string, FileExtension> = {
   ".rb": "rb",
   ".go": "go",
   ".css": "css",
+  ".java": "java",
 };
 
 export const SOURCE_EXTS = new Set(Object.keys(EXT_TO_PARSER));
@@ -54,6 +55,9 @@ const SKIP_DIRS = new Set([
   ".mypy_cache",
   // Go modules and Composer/Bundler dependencies
   "vendor",
+  // Maven/Gradle build output and caches
+  "target",
+  ".gradle",
 ]);
 
 // Vendored and generated bundles carry no review signal — the three swagger-ui

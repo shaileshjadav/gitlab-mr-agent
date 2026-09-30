@@ -5,7 +5,7 @@
  *
  *   npm install tree-sitter tree-sitter-python tree-sitter-javascript \
  *               tree-sitter-typescript tree-sitter-php tree-sitter-ruby \
- *               tree-sitter-go tree-sitter-css
+ *               tree-sitter-go tree-sitter-css tree-sitter-java
  *
  * If a language's package isn't installed, that language is simply
  * unavailable (see loadLanguage) rather than triggering a git clone.
@@ -27,7 +27,8 @@ export type FileExtension =
   | "tsx"
   | "php"
   | "rb"
-  | "go";
+  | "go"
+  | "java";
 
 export type LanguageName =
   | "python"
@@ -37,7 +38,8 @@ export type LanguageName =
   | "css"
   | "php"
   | "ruby"
-  | "go";
+  | "go"
+  | "java";
 
 export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
   py: "python",
@@ -49,6 +51,7 @@ export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
   php: "php",
   rb: "ruby",
   go: "go",
+  java: "java",
 };
 
 export interface PointOfInterest {
@@ -117,6 +120,9 @@ export class CodeParser {
       case "css":
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         return require("tree-sitter-css");
+      case "java":
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        return require("tree-sitter-java");
       default:
         throw new Error(`Unsupported language: ${language}`);
     }
@@ -216,6 +222,17 @@ export class CodeParser {
         interface_type: "Interface",
         package_clause: "Package",
       },
+      java: {
+        package_declaration: "Package",
+        import_declaration: "Import",
+        class_declaration: "Class",
+        interface_declaration: "Interface",
+        enum_declaration: "Enum",
+        record_declaration: "Record",
+        annotation_type_declaration: "Annotation Type",
+        method_declaration: "Method",
+        constructor_declaration: "Constructor",
+      },
     };
 
     if (fileExtension in nodeTypes) {
@@ -256,6 +273,12 @@ export class CodeParser {
       },
       go: {
         comment: "Comment",
+      },
+      java: {
+        line_comment: "Comment",
+        block_comment: "Comment",
+        marker_annotation: "Annotation",
+        annotation: "Annotation",
       },
     };
 
