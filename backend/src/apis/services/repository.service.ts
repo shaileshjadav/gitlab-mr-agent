@@ -1,3 +1,4 @@
+import { inngest } from "../../tools/inngest/client.js";
 import { mapWithConcurrency } from "../../util/concurrency.js";
 import {
   createGitLabProjectHook,
@@ -10,6 +11,7 @@ import { generateSecret, hashSecret } from "../../util/secrets.js";
 import {
   findOrphanedRepositoriesWithWebhook,
   listUserRepositories,
+  setRepositoryIndexingStatus,
   setRepositoryWebhook,
   setUserRepositoryLinks,
   upsertRepositories,
@@ -92,6 +94,7 @@ export async function connectGitLabRepositories(userId: string, token: string, p
     }
 
     await setRepositoryWebhook(repo.id, { webhookId: hook.hookId, webhookSecretHash: hashSecret(secret) });
+    await queueRepositoryIndexing(repo);
     return repo.id;
   });
   const connectedIds = results.filter((id): id is string => id !== null);
@@ -100,6 +103,25 @@ export async function connectGitLabRepositories(userId: string, token: string, p
   await removeOrphanedWebhooks(token, previous.map((repo) => repo.id).filter((id) => !connectedIds.includes(id)));
 
   return { ok: true as const, repositories: await listUserRepositories(userId), failures };
+}
+
+// Starts the initial code index of a newly connected repo. A failed send is logged, not thrown: the repo is
+// still connected (its webhook exists) and stays `not_indexed`, so indexing can be retried later.
+async function queueRepositoryIndexing(repo: { provider: string; providerRepoId: string; defaultBranch: string | null; pathWithNamespace: string }) {
+  try {
+    await inngest.send({
+      name: "gitlab/repo.indexing",
+      data: {
+        project_id: repo.providerRepoId,
+        // Omitted when unknown; the function then falls back to the project's default branch.
+        ...(repo.defaultBranch ? { ref: repo.defaultBranch } : {}),
+        reset: false,
+      },
+    });
+    await setRepositoryIndexingStatus(repo.provider, repo.providerRepoId, "queued");
+  } catch (error) {
+    console.error(`Couldn't queue indexing for ${repo.pathWithNamespace}:`, error);
+  }
 }
 
 // Deletes the webhook of every disconnected repo nobody else uses. A failure is logged and the hook kept

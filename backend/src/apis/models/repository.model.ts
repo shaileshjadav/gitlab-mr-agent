@@ -1,3 +1,4 @@
+import type { IndexingStatus } from "../../generated/prisma/client.js";
 import { prisma } from "../../store/db.js";
 
 export type RepositoryInput = {
@@ -52,6 +53,14 @@ export function setRepositoryWebhook(
 export function findOrphanedRepositoriesWithWebhook(repositoryIds: string[]) {
   return prisma.repository.findMany({
     where: { id: { in: repositoryIds }, users: { none: {} }, webhookId: { not: null } },
+  });
+}
+
+// updateMany so an indexing run for a repo that isn't connected (e.g. a manually sent event) is a no-op.
+export function setRepositoryIndexingStatus(provider: string, providerRepoId: string, indexingStatus: IndexingStatus) {
+  return prisma.repository.updateMany({
+    where: { provider, providerRepoId },
+    data: { indexingStatus },
   });
 }
 

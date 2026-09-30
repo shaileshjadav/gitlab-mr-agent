@@ -7,6 +7,7 @@ import {
   type ChangedFile,
 } from "../../../indexer/mr.js";
 import { recreateCollection, EMBED_DIMS } from "../../../store/qdrant.js";
+import { setRepositoryIndexingStatus } from "../../../apis/models/repository.model.js";
 
 // Files per step: each step's output is persisted by Inngest, so keep batches small enough
 // that a failure only retries a slice of the repo, and only counts (never file content) are returned
@@ -32,6 +33,11 @@ export const gitlabRepoIndexing = inngest.createFunction(
   {
     id: "gitlab-repo-indexing",
     triggers: { event: "gitlab/repo.indexing" },
+    // Runs once retries are exhausted, so a repo never stays stuck in "indexing".
+    onFailure: async ({ event }) => {
+      const projectId = event.data.event.data?.project_id;
+      if (projectId) await setRepositoryIndexingStatus("gitlab", String(projectId), "failed");
+    },
   },
   async ({ event, step }) => {
     const { project_id: projectId, ref: requestedRef, reset = false } =
@@ -40,6 +46,10 @@ export const gitlabRepoIndexing = inngest.createFunction(
     if (!projectId) {
       return { message: "project_id is required.", skipped: true };
     }
+
+    await step.run("Mark Indexing", () =>
+      setRepositoryIndexingStatus("gitlab", String(projectId), "indexing"),
+    );
 
     const { ref, collectionName } = await step.run(
       "Resolve Project",
@@ -78,6 +88,9 @@ export const gitlabRepoIndexing = inngest.createFunction(
     );
 
     if (files.length === 0) {
+      await step.run("Mark Indexed", () =>
+        setRepositoryIndexingStatus("gitlab", String(projectId), "indexed"),
+      );
       return {
         message: "No indexable source files found in the repository.",
         skipped: true,
@@ -140,6 +153,10 @@ export const gitlabRepoIndexing = inngest.createFunction(
       totals.indexedChunks += result.indexedChunks;
       totals.skippedFiles.push(...result.skippedFiles);
     }
+
+    await step.run("Mark Indexed", () =>
+      setRepositoryIndexingStatus("gitlab", String(projectId), "indexed"),
+    );
 
     return totals;
   },

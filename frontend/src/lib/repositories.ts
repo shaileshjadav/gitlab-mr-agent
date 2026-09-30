@@ -9,6 +9,7 @@ export type Repository = {
   webUrl: string
   defaultBranch: string | null
   visibility: string | null
+  indexingStatus: "not_indexed" | "queued" | "indexing" | "indexed" | "failed"
   updatedAt: string
 }
 
