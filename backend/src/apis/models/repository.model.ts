@@ -70,6 +70,14 @@ export function findRepositoryByProviderId(provider: string, providerRepoId: str
   });
 }
 
+// The repository if this user is connected to it, otherwise null.
+export function findUserRepository(userId: string, repositoryId: string) {
+  return prisma.repository.findFirst({
+    ...publicFields,
+    where: { id: repositoryId, users: { some: { userId } } },
+  });
+}
+
 export function listUserRepositories(userId: string) {
   return prisma.repository.findMany({
     ...publicFields,

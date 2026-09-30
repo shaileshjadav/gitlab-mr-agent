@@ -47,9 +47,18 @@ export function RepositoriesTable({ repositories }: { repositories: Repository[]
         ) : (
           <ul className="divide-y divide-border">
             {filtered.map((repo) => (
-              <li key={repo.id} className="flex items-center gap-3 px-4 py-3">
+              <li
+                key={repo.id}
+                className="relative flex items-center gap-3 px-4 py-3 focus-within:bg-muted/40 hover:bg-muted/40"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{repo.name}</p>
+                  {/* The link's overlay makes the whole row clickable without nesting the GitLab link inside it. */}
+                  <Link
+                    href={`/repositories/${repo.id}`}
+                    className="block truncate text-sm font-medium outline-none after:absolute after:inset-0"
+                  >
+                    {repo.name}
+                  </Link>
                   <p className="truncate font-mono text-xs text-muted-foreground">{repo.pathWithNamespace}</p>
                 </div>
                 {repo.visibility && (
@@ -65,7 +74,7 @@ export function RepositoriesTable({ repositories }: { repositories: Repository[]
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Open ${repo.pathWithNamespace} on GitLab`}
-                  className="text-muted-foreground hover:text-foreground"
+                  className="relative z-10 text-muted-foreground hover:text-foreground"
                 >
                   <ExternalLinkIcon className="size-4" />
                 </a>

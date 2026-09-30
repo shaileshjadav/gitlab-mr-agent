@@ -44,6 +44,26 @@ export async function completeMergeRequestReview(mergeRequestId: string, threads
   ]);
 }
 
+// A repository's merge requests for listing: summary fields only, threads are fetched separately.
+export function listRepositoryMergeRequests(repositoryId: string) {
+  return prisma.mergeRequest.findMany({
+    where: { repositoryId },
+    select: {
+      id: true,
+      iid: true,
+      title: true,
+      webUrl: true,
+      sourceBranch: true,
+      targetBranch: true,
+      state: true,
+      reviewStatus: true,
+      reviewedAt: true,
+      updatedAt: true,
+    },
+    orderBy: { iid: "desc" },
+  });
+}
+
 // Looked up by provider ids, since the caller (e.g. a failure handler) only has the event payload.
 export function setMergeRequestReviewStatus(
   provider: string,

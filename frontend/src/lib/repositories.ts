@@ -34,6 +34,32 @@ export async function fetchAvailableRepositories(token: string) {
   return data
 }
 
+export type ReviewStatus = "pending" | "in_progress" | "completed" | "failed"
+
+// A merge request MR Agent has reviewed (or is reviewing), without its review threads.
+export type MergeRequest = {
+  id: string
+  iid: number
+  title: string
+  webUrl: string | null
+  sourceBranch: string | null
+  targetBranch: string | null
+  // GitLab state: opened, closed, merged, locked.
+  state: string | null
+  reviewStatus: ReviewStatus
+  reviewedAt: string | null
+  updatedAt: string
+}
+
+// Newest first. 404 when the repo doesn't exist or the user isn't connected to it.
+export async function fetchMergeRequests(token: string, repositoryId: string) {
+  const { data } = await api.get<MergeRequest[]>(
+    `/api/repositories/${encodeURIComponent(repositoryId)}/merge-requests`,
+    auth(token),
+  )
+  return data
+}
+
 // Why the backend couldn't add its webhook to a repo (so the repo wasn't connected).
 export type ConnectFailure = {
   providerRepoId: string
