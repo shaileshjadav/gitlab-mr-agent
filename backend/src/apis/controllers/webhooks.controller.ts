@@ -4,7 +4,7 @@ import { secretMatchesHash } from "../../util/secrets.js";
 import { findRepositoryByProviderId } from "../models/repository.model.js";
 import { dispatchGitLabEvent, gitlabPayloadProjectId } from "../services/webhook.service.js";
 
-// Receives GitLab project webhooks created by MR Agent. Each repo's hook has its own secret, sent by GitLab
+// Receives GitLab project webhooks created by Codesight. Each repo's hook has its own secret, sent by GitLab
 // in X-Gitlab-Token and checked against the stored hash, so only GitLab (for that repo) can trigger work.
 export async function receiveGitLabWebhook(req: Request, res: Response) {
   const token = req.header("x-gitlab-token");

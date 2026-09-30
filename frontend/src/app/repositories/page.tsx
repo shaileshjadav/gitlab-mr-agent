@@ -7,7 +7,7 @@ import { getRepositories, type Repository } from "@/lib/repositories"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "Repositories · MR Agent",
+  title: "Repositories · Codesight",
 }
 
 export default async function RepositoriesPage() {
@@ -35,7 +35,7 @@ export default async function RepositoriesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Repositories</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            GitLab projects connected to MR Agent.
+            GitLab projects connected to Codesight.
           </p>
         </div>
 

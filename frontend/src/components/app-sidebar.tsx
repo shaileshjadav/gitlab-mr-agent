@@ -39,7 +39,7 @@ export async function AppSidebar() {
     <Sidebar>
       <SidebarHeader>
         <Link href="/repositories" className="px-2 py-1 text-sm font-semibold">
-          MR Agent
+          Codesight
         </Link>
       </SidebarHeader>
 

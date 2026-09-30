@@ -12,7 +12,7 @@ export default function RepositoriesLayout({ children }: LayoutProps<"/repositor
         <header className="flex items-center gap-2 border-b border-border px-4 py-3 md:hidden">
           <SidebarTrigger />
           <Link href="/repositories" className="text-sm font-semibold">
-            MR Agent
+            Codesight
           </Link>
         </header>
         {children}

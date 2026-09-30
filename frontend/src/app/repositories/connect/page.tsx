@@ -7,7 +7,7 @@ import { fetchAvailableRepositories, type AvailableRepository } from "@/lib/repo
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "Connect repositories · MR Agent",
+  title: "Connect repositories · Codesight",
 }
 
 export default async function ConnectRepositoriesPage() {
@@ -31,7 +31,7 @@ export default async function ConnectRepositoriesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Connect repositories</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Choose which GitLab projects MR Agent can review. Every project you&apos;re a member of is listed;
+            Choose which GitLab projects Codesight can review. Every project you&apos;re a member of is listed;
             nothing is stored until you save.
           </p>
         </div>

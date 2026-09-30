@@ -37,7 +37,7 @@ model Repository {
   webUrl            String         @map("web_url")
   defaultBranch     String?        @map("default_branch")
   visibility        String?
-  // Provider-side webhook MR Agent created on this repo (one per repo, shared by all its users).
+  // Provider-side webhook Codesight created on this repo (one per repo, shared by all its users).
   webhookId         String?        @map("webhook_id")
   // SHA-256 of the webhook's secret token; the plain token only ever lives on the provider.
   webhookSecretHash String?        @map("webhook_secret_hash")
@@ -53,7 +53,7 @@ model Repository {
   @@map("repositories")
 }
 
-// A merge request on a connected repository that MR Agent has reviewed (or is reviewing).
+// A merge request on a connected repository that Codesight has reviewed (or is reviewing).
 model MergeRequest {
   id             String       @id @default(uuid()) @db.Uuid
   repositoryId   String       @map("repository_id") @db.Uuid

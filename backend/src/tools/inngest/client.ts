@@ -1,3 +1,3 @@
 import { Inngest } from "inngest";
 
-export const inngest = new Inngest({ id: "gitlab-review-application" });
+export const inngest = new Inngest({ id: "codesight" });

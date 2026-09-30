@@ -15,7 +15,7 @@ export type Repository = {
   updatedAt: string
 }
 
-// A GitLab project the user is a member of, fetched live; `connected` means it's already added to MR Agent.
+// A GitLab project the user is a member of, fetched live; `connected` means it's already added to Codesight.
 export type AvailableRepository = Pick<
   Repository,
   "providerRepoId" | "name" | "pathWithNamespace" | "webUrl" | "defaultBranch" | "visibility"
@@ -41,7 +41,7 @@ export async function fetchAvailableRepositories(token: string) {
 
 export type ReviewStatus = "pending" | "in_progress" | "completed" | "failed"
 
-// A merge request MR Agent has reviewed (or is reviewing), without its review threads.
+// A merge request Codesight has reviewed (or is reviewing), without its review threads.
 export type MergeRequest = {
   id: string
   iid: number

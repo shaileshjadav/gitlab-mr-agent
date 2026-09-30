@@ -7,7 +7,7 @@ import { findUserRepository } from "../models/repository.model.js";
 
 const paramsSchema = z.object({ repositoryId: z.uuid() });
 
-// Merge requests MR Agent has reviewed on one of the user's connected repositories, newest first.
+// Merge requests Codesight has reviewed on one of the user's connected repositories, newest first.
 // A repo the user isn't connected to is a 404, so its existence isn't revealed.
 export async function listMergeRequests(req: Request, res: Response<unknown, AuthLocals>) {
   const parsed = paramsSchema.safeParse(req.params);

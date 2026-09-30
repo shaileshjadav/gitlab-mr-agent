@@ -12,7 +12,7 @@ const connectSchema = z.object({
   providerRepoIds: z.array(z.string().min(1)).max(2000),
 });
 
-// Repositories the user has connected to MR Agent.
+// Repositories the user has connected to Codesight.
 export async function listRepositories(_req: Request, res: Response<unknown, AuthLocals>) {
   res.json(await listUserRepositories(res.locals.user.id));
 }

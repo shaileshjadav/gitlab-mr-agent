@@ -108,13 +108,13 @@ export function createOtelTraceProcessor(options?: {
       [ATTR_SERVICE_NAME]:
         options?.serviceName ??
         process.env.OTEL_SERVICE_NAME ??
-        "code-reviewer",
+        "codesight",
     }),
     spanProcessors: [
       new BatchSpanProcessor(new OTLPTraceExporter({ url: endpoint })),
     ],
   });
-  const tracer = provider.getTracer("agent-sdk-review");
+  const tracer = provider.getTracer("codesight-review");
 
   // Keyed by Agents SDK trace/span id -> the live OTel span standing in for it.
   const liveSpans = new Map<string, OtelSpan>();

@@ -1,4 +1,4 @@
-# GitLab MR Agent
+# Codesight
 
 An Inngest-powered agent that reviews GitLab merge requests and generates their descriptions using LLMs, with code indexed in Qdrant and traces exported to Jaeger via OpenTelemetry. It also exposes a small REST API (Express + Prisma/PostgreSQL) that the frontend calls to store signed-in users and their GitLab repositories.
 
@@ -134,7 +134,7 @@ Routes behind "registered user" also run `requireUser`, which returns `403` if t
 
 ### Repositories
 
-MR Agent only works on repositories the user explicitly selects. GitLab OAuth can't scope a token to specific projects, so the selection is enforced by the app:
+Codesight only works on repositories the user explicitly selects. GitLab OAuth can't scope a token to specific projects, so the selection is enforced by the app:
 
 1. After sign-in the frontend shows `/repositories/connect`, a checkbox list built from `GET /api/repositories/available`: every non-archived project the user is a **member** of, with any role from Guest up (`min_access_level=10`; personal, group, and shared projects, up to 2,000). Raise `MIN_ACCESS_LEVEL` in `src/util/gitlab.ts` (e.g. `30` for Developer+) to hide read-only projects; the page cap is there too. The OAuth app needs the `read_api` scope for this.
 2. Saving calls `PUT /api/repositories`. The backend re-fetches the user's projects from GitLab and only accepts ids from that list, so a user can never connect a project they aren't a member of. Metadata (name, default branch, visibility) is refreshed on every save.

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "Sign in · MR Agent",
+  title: "Sign in · Codesight",
 }
 
 // Column heights/offsets (in rem) for the decorative "diff" pattern behind the hero.
@@ -77,7 +77,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <section className="flex flex-col border-l border-border px-4 py-10 sm:px-8">
         <div className="mx-auto flex w-full max-w-xs flex-1 flex-col justify-center">
           <div className="text-center">
-            <h2 className="text-xl font-semibold">Sign in to MR Agent</h2>
+            <h2 className="text-xl font-semibold">Sign in to Codesight</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Welcome back, let&apos;s start reviewing.
             </p>
@@ -94,7 +94,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <GitLabSignIn callbackUrl={redirectTo} />
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            New to MR Agent?{" "}
+            New to Codesight?{" "}
             <Link
               href="/login"
               className="font-medium text-foreground underline underline-offset-4"
