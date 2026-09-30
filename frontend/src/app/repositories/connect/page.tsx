@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function ConnectRepositoriesPage() {
   const token = await getAccessToken()
-  if (!token) redirect("/login?callbackUrl=/repositories/connect")
+  if (!token) redirect("/?callbackUrl=/repositories/connect")
 
   let available: AvailableRepository[] = []
   let loadError = false
@@ -20,7 +20,7 @@ export default async function ConnectRepositoriesPage() {
     available = await fetchAvailableRepositories(token)
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?callbackUrl=/repositories/connect")
+      redirect("/?callbackUrl=/repositories/connect")
     }
     loadError = true
   }

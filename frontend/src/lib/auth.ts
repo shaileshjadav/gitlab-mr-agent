@@ -14,11 +14,11 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   pages: {
-    signIn: "/login",
-    error: "/login",
+    signIn: "/",
+    error: "/",
   },
   callbacks: {
-    // Store/refresh the user in the backend; returning false sends them to /login?error=AccessDenied.
+    // Store/refresh the user in the backend; returning false sends them to /?error=AccessDenied.
     async signIn({ account }) {
       if (!account?.access_token) return false
 

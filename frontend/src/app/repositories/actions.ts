@@ -14,7 +14,7 @@ export type SaveResult =
 // Saves the repositories picked on /repositories/connect; the backend adds a webhook to each.
 export async function saveConnectedRepositoriesAction(providerRepoIds: string[]): Promise<SaveResult> {
   const token = await getAccessToken()
-  if (!token) redirect("/login?callbackUrl=/repositories/connect")
+  if (!token) redirect("/?callbackUrl=/repositories/connect")
 
   try {
     const { failures } = await connectRepositories(token, providerRepoIds)

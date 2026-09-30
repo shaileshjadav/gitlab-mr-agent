@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Codesight mark: lucide "scan-eye" on the dark-theme brand teal. -->
-  <rect width="32" height="32" rx="7" fill="#1fc8d0"/>
-  <g transform="translate(4 4)" fill="none" stroke="#0b2327" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Codesight mark: lucide "scan-eye" on the brand sage. -->
+  <rect width="32" height="32" rx="7" fill="#588a7e"/>
+  <g transform="translate(4 4)" fill="none" stroke="#fdfbec" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
     <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
     <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
     <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>

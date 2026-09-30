@@ -12,11 +12,11 @@ function GitLabIcon(props: React.ComponentProps<"svg">) {
   )
 }
 
-export function GitLabSignIn({ callbackUrl = "/" }: { callbackUrl?: string }) {
+export function GitLabSignIn({ callbackUrl = "/repositories" }: { callbackUrl?: string }) {
   return (
     <Button
       size="lg"
-      className="h-10 w-full bg-brand text-brand-foreground hover:bg-brand/90"
+      className="h-10 w-full"
       onClick={() => signIn("gitlab", { callbackUrl })}
     >
       <GitLabIcon />

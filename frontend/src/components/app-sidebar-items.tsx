@@ -72,7 +72,7 @@ export function UserMenu({ user }: { user: SidebarUser }) {
               <SettingsIcon />
               Manage repositories
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => signOut({ callbackUrl: "/login" })}>
+            <DropdownMenuItem onClick={() => signOut({ callbackUrl: "/" })}>
               <LogOutIcon />
               Sign out
             </DropdownMenuItem>

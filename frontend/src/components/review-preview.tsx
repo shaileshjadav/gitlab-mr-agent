@@ -40,11 +40,15 @@ const lineStyles: Record<DiffLine["kind"], string> = {
 const signs: Record<DiffLine["kind"], string> = { context: " ", add: "+", del: "-" }
 
 // Decorative illustration for the login page: what a Codesight review looks like on a merge request.
+// `dark` switches this subtree to the ink palette, so it reads as a code window on the cream page.
 export function ReviewPreview({ className }: { className?: string }) {
   return (
     <figure
       aria-label="Example: Codesight flags a possible null dereference in a merge request diff"
-      className={cn("overflow-hidden rounded-xl border border-border bg-card text-left shadow-2xl shadow-black/20", className)}
+      className={cn(
+        "dark overflow-hidden rounded-xl border border-border bg-card text-left text-foreground shadow-2xl shadow-[#11141c]/25",
+        className,
+      )}
     >
       <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground">
         <FileCodeIcon className="size-3.5 shrink-0" aria-hidden />
@@ -54,7 +58,8 @@ export function ReviewPreview({ className }: { className?: string }) {
         </span>
       </div>
 
-      <div aria-hidden className="relative overflow-x-auto font-mono text-xs leading-6">
+      {/* overflow-y-hidden: the scan band overhangs the lines and would otherwise add a vertical scrollbar. */}
+      <div aria-hidden className="relative overflow-x-auto overflow-y-hidden font-mono text-xs leading-6">
         <div className="relative min-w-max">
           {LINES.map((line, i) => (
             <div
@@ -110,7 +115,7 @@ export function ReviewPreview({ className }: { className?: string }) {
           was removed, so this throws for unknown ids.
         </p>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          <span className="font-medium text-brand">Suggestion:</span> keep{" "}
+          <span className="font-medium text-primary">Suggestion:</span> keep{" "}
           <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">if (!user) return null</code> before
           fetching the profile.
         </p>

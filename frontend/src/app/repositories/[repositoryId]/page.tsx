@@ -17,7 +17,7 @@ export default async function RepositoryMergeRequestsPage(props: PageProps<"/rep
   const callbackUrl = `/repositories/${repositoryId}`
 
   const token = await getAccessToken()
-  if (!token) redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+  if (!token) redirect(`/?callbackUrl=${encodeURIComponent(callbackUrl)}`)
 
   let repository: Repository | undefined
   let mergeRequests: MergeRequest[] = []
@@ -32,7 +32,7 @@ export default async function RepositoryMergeRequestsPage(props: PageProps<"/rep
     mergeRequests = mrs
   } catch (error) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+      redirect(`/?callbackUrl=${encodeURIComponent(callbackUrl)}`)
     }
     // 400 (malformed id) or 404 (not one of the user's connected repos).
     if (error instanceof ApiError && (error.status === 400 || error.status === 404)) notFound()

@@ -37,7 +37,8 @@ export async function AppSidebar() {
   }
 
   return (
-    <Sidebar>
+    // `dark` gives the sidebar the ink palette, as a solid panel beside the cream content.
+    <Sidebar className="dark">
       <SidebarHeader>
         <Link href="/repositories" className="px-2 py-1 text-sm">
           <Logo />

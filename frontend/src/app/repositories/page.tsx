@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function RepositoriesPage() {
   const token = await getAccessToken()
-  if (!token) redirect("/login?callbackUrl=/repositories")
+  if (!token) redirect("/?callbackUrl=/repositories")
 
   let repositories: Repository[] = []
   let loadError = false
@@ -21,7 +21,7 @@ export default async function RepositoriesPage() {
   } catch (error) {
     // 401/403: token revoked on GitLab or user row missing — signing in again fixes both.
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      redirect("/login?callbackUrl=/repositories")
+      redirect("/?callbackUrl=/repositories")
     }
     loadError = true
   }
