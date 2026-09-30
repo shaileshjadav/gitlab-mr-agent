@@ -3,10 +3,9 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react"
 
-import { AppHeader } from "@/components/app-header"
 import { MergeRequestList } from "@/components/merge-request-list"
 import { ApiError } from "@/lib/api"
-import { fetchMergeRequests, fetchRepositories, type MergeRequest, type Repository } from "@/lib/repositories"
+import { fetchMergeRequests, getRepositories, type MergeRequest, type Repository } from "@/lib/repositories"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
@@ -26,7 +25,7 @@ export default async function RepositoryMergeRequestsPage(props: PageProps<"/rep
   try {
     // There's no single-repo endpoint; the connected list is small and gives us the name and link.
     const [repositories, mrs] = await Promise.all([
-      fetchRepositories(token),
+      getRepositories(token),
       fetchMergeRequests(token, repositoryId),
     ])
     repository = repositories.find((repo) => repo.id === repositoryId)
@@ -43,8 +42,6 @@ export default async function RepositoryMergeRequestsPage(props: PageProps<"/rep
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader />
-
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10 sm:px-8">
         <div className="flex flex-col gap-3">
           <Link

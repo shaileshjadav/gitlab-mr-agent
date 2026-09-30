@@ -1,3 +1,5 @@
+import { cache } from "react"
+
 import { api } from "@/lib/api"
 
 export type Repository = {
@@ -28,6 +30,9 @@ export async function fetchRepositories(token: string) {
   const { data } = await api.get<Repository[]>("/api/repositories", auth(token))
   return data
 }
+
+// fetchRepositories deduplicated per server request: the sidebar and the page both need the list.
+export const getRepositories = cache(fetchRepositories)
 
 export async function fetchAvailableRepositories(token: string) {
   const { data } = await api.get<AvailableRepository[]>("/api/repositories/available", gitlabBacked(token))

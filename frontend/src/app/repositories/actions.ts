@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
 import { ApiError } from "@/lib/api"
@@ -17,6 +18,8 @@ export async function saveConnectedRepositoriesAction(providerRepoIds: string[])
 
   try {
     const { failures } = await connectRepositories(token, providerRepoIds)
+    // The sidebar lives in the /repositories layout, which client navigation doesn't re-render on its own.
+    revalidatePath("/repositories", "layout")
     return { ok: true, failures }
   } catch (error) {
     // Already logged by the api interceptor.

@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { AppHeader } from "@/components/app-header"
 import { RepositoryPicker } from "@/components/repository-picker"
 import { ApiError } from "@/lib/api"
 import { fetchAvailableRepositories, type AvailableRepository } from "@/lib/repositories"
@@ -28,7 +27,6 @@ export default async function ConnectRepositoriesPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader />
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10 sm:px-8">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Connect repositories</h1>

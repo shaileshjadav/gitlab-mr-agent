@@ -1,10 +1,9 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { AppHeader } from "@/components/app-header"
 import { RepositoriesTable } from "@/components/repositories-table"
 import { ApiError } from "@/lib/api"
-import { fetchRepositories, type Repository } from "@/lib/repositories"
+import { getRepositories, type Repository } from "@/lib/repositories"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
@@ -18,7 +17,7 @@ export default async function RepositoriesPage() {
   let repositories: Repository[] = []
   let loadError = false
   try {
-    repositories = await fetchRepositories(token)
+    repositories = await getRepositories(token)
   } catch (error) {
     // 401/403: token revoked on GitLab or user row missing — signing in again fixes both.
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -32,8 +31,6 @@ export default async function RepositoriesPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader />
-
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-10 sm:px-8">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Repositories</h1>
