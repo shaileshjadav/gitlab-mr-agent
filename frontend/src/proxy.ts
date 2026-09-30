@@ -14,5 +14,6 @@ export default withAuth({
 })
 
 export const config = {
-  matcher: ["/((?!api/auth|login|_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  // apple-icon is listed because its generated URL has no file extension for `.*\..*` to skip.
+  matcher: ["/((?!api/auth|login|_next/static|_next/image|apple-icon|.*\\..*).*)"],
 }
