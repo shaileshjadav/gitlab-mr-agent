@@ -60,7 +60,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </p>
           )}
           <GitLabSignIn callbackUrl={redirectTo} />
-          <p className="mt-3 text-xs text-muted-foreground">New here? The same button creates your account.</p>
         </div>
 
         <ReviewPreview className="mt-12 w-full" />
