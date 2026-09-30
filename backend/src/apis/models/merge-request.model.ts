@@ -1,0 +1,58 @@
+import type { ReviewStatus } from "../../generated/prisma/client.js";
+import { prisma } from "../../store/db.js";
+
+export type MergeRequestInput = {
+  iid: number;
+  title: string;
+  webUrl?: string | null;
+  authorUsername?: string | null;
+  sourceBranch?: string | null;
+  targetBranch?: string | null;
+  state?: string | null;
+  headSha?: string | null;
+};
+
+export type ThreadInput = {
+  category: string;
+  severity: string;
+  filePath?: string | null;
+  lineNumber?: number | null;
+  description: string;
+  suggestion?: string | null;
+};
+
+// Creates or refreshes the MR's row from the provider and marks a review as started.
+export function startMergeRequestReview(repositoryId: string, { iid, ...fields }: MergeRequestInput) {
+  return prisma.mergeRequest.upsert({
+    where: { repositoryId_iid: { repositoryId, iid } },
+    create: { repositoryId, iid, ...fields, reviewStatus: "in_progress" },
+    update: { ...fields, reviewStatus: "in_progress" },
+  });
+}
+
+// Swaps the MR's threads for this review's suggestions and marks the review completed, atomically.
+export async function completeMergeRequestReview(mergeRequestId: string, threads: ThreadInput[]) {
+  await prisma.$transaction([
+    prisma.mergeRequestThread.deleteMany({ where: { mergeRequestId } }),
+    prisma.mergeRequestThread.createMany({
+      data: threads.map((thread) => ({ mergeRequestId, ...thread })),
+    }),
+    prisma.mergeRequest.update({
+      where: { id: mergeRequestId },
+      data: { reviewStatus: "completed", reviewedAt: new Date() },
+    }),
+  ]);
+}
+
+// Looked up by provider ids, since the caller (e.g. a failure handler) only has the event payload.
+export function setMergeRequestReviewStatus(
+  provider: string,
+  providerRepoId: string,
+  iid: number,
+  reviewStatus: ReviewStatus,
+) {
+  return prisma.mergeRequest.updateMany({
+    where: { iid, repository: { provider, providerRepoId } },
+    data: { reviewStatus },
+  });
+}

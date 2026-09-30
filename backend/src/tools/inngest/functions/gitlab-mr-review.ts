@@ -10,6 +10,12 @@ import parseDiff from "parse-diff";
 import { buildDiffQuery } from "../../../diff/hunks.js";
 import { retrieveContext } from "../../../agents/review/context.js";
 import { reviewPrompt } from "../../../agents/review/prompt.js";
+import { findRepositoryByProviderId } from "../../../apis/models/repository.model.js";
+import {
+  completeMergeRequestReview,
+  setMergeRequestReviewStatus,
+  startMergeRequestReview,
+} from "../../../apis/models/merge-request.model.js";
 
 /**
  * Event:
@@ -30,6 +36,13 @@ export const gitlabMRReview = inngest.createFunction(
   {
     id: "gitlab-mr-review",
     triggers: { event: "gitlab/mergeRequest.review" },
+    // Runs once retries are exhausted, so the MR never stays stuck "in_progress".
+    onFailure: async ({ event }) => {
+      const attributes = event.data.event.data?.object_attributes;
+      if (attributes?.id && attributes?.project_id) {
+        await setMergeRequestReviewStatus("gitlab", String(attributes.project_id), Number(attributes.id), "failed");
+      }
+    },
   },
   async ({ event, step }) => {
     const { event_type, object_attributes } = event.data;
@@ -55,6 +68,9 @@ export const gitlabMRReview = inngest.createFunction(
               number: mrDetails.iid,
               author: mrDetails.author,
               status: mrDetails.state,
+              webUrl: mrDetails.web_url,
+              sourceBranch: mrDetails.source_branch,
+              targetBranch: mrDetails.target_branch,
               diffRefs: mrDetails.diff_refs,
             };
           } catch (error) {
@@ -70,6 +86,24 @@ export const gitlabMRReview = inngest.createFunction(
           skipped: true,
         };
       }
+
+      // Null when the project isn't a connected repository (e.g. a manually sent event); nothing is stored then.
+      const mergeRequestId = await step.run("Save Merge Request", async () => {
+        const repository = await findRepositoryByProviderId("gitlab", String(projectId));
+        if (!repository) return null;
+
+        const mergeRequest = await startMergeRequestReview(repository.id, {
+          iid: mrDetails.number,
+          title: mrDetails.title,
+          webUrl: mrDetails.webUrl,
+          authorUsername: (mrDetails.author as { username?: string } | null)?.username ?? null,
+          sourceBranch: mrDetails.sourceBranch,
+          targetBranch: mrDetails.targetBranch,
+          state: mrDetails.status,
+          headSha: mrDetails.diffRefs?.head_sha ?? null,
+        });
+        return mergeRequest.id;
+      });
 
       //   if (mrDetails.status !== "opened") {
       //     return { message: "Pull request is not opened.", skipped: true };
@@ -104,6 +138,9 @@ export const gitlabMRReview = inngest.createFunction(
       );
 
       if (changes.length === 0) {
+        if (mergeRequestId) {
+          await step.run("Save Review Threads", () => completeMergeRequestReview(mergeRequestId, []));
+        }
         return {
           message: "No changes found for the merge request.",
           skipped: true,
@@ -246,6 +283,26 @@ export const gitlabMRReview = inngest.createFunction(
           }
         },
       );
+
+      if (mergeRequestId) {
+        await step.run("Save Review Threads", () =>
+          completeMergeRequestReview(
+            mergeRequestId,
+            mrReviews.issues.map((issue) => ({
+              category: issue.category,
+              severity: issue.severity,
+              filePath: issue.fileName,
+              // The model sometimes returns fractional or negative lines; keep only usable ones.
+              lineNumber:
+                issue.lineNumber && Number.isInteger(issue.lineNumber) && issue.lineNumber > 0
+                  ? issue.lineNumber
+                  : null,
+              description: issue.description,
+              suggestion: issue.suggestion ?? null,
+            })),
+          ),
+        );
+      }
 
       // const postMrReviews = await step.run(
       //   "Post-MR-Review-Discussions",
