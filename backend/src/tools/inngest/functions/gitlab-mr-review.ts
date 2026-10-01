@@ -13,9 +13,11 @@ import { reviewPrompt } from "../../../agents/review/prompt.js";
 import { findRepositoryByProviderId } from "../../../apis/models/repository.model.js";
 import {
   completeMergeRequestReview,
+  countMergeRequestsThisMonth,
   setMergeRequestReviewStatus,
   startMergeRequestReview,
 } from "../../../apis/models/merge-request.model.js";
+import { MAX_REVIEWS_PER_MONTH } from "../../../config/constant.js";
 
 /**
  * Event:
@@ -90,6 +92,19 @@ export const gitlabMRReview = inngest.createFunction(
           message: "Merge request details not found.",
           skipped: true,
         };
+      }
+
+      const limitReached = await step.run(
+        "Check Monthly Review Limit",
+        async () =>
+          (await countMergeRequestsThisMonth("gitlab", String(projectId))) >=
+          MAX_REVIEWS_PER_MONTH,
+      );
+
+      if (limitReached) {
+        const message = `Monthly review limit of ${MAX_REVIEWS_PER_MONTH} merge requests reached for project ${projectId}; skipped MR !${mrDetails.number}.`;
+        console.warn(message);
+        return { message, skipped: true };
       }
 
       // Null when the project isn't a connected repository (e.g. a manually sent event); nothing is stored then.
@@ -318,62 +333,62 @@ export const gitlabMRReview = inngest.createFunction(
         );
       }
 
-      // const postMrReviews = await step.run(
-      //   "Post-MR-Review-Discussions",
-      //   async () => {
-      //     const diffRefs = mrDetails.diffRefs;
-      //     const results = [];
+      const postMrReviews = await step.run(
+        "Post-MR-Review-Discussions",
+        async () => {
+          const diffRefs = mrDetails.diffRefs;
+          const results = [];
 
-      //     for (const issue of mrReviews.issues) {
-      //       const heading = `**${issue.category}** (${issue.severity} severity)`;
-      //       const body = issue.suggestion
-      //         ? `${heading}\n\n${issue.description}\n\n**Suggestion:** ${issue.suggestion}`
-      //         : `${heading}\n\n${issue.description}`;
+          for (const issue of mrReviews.issues) {
+            const heading = `**${issue.category}** (${issue.severity} severity)`;
+            const body = issue.suggestion
+              ? `${heading}\n\n${issue.description}\n\n**Suggestion:** ${issue.suggestion}`
+              : `${heading}\n\n${issue.description}`;
 
-      //       try {
-      //         if (issue.fileName && issue.lineNumber && diffRefs) {
-      //           const change = changes.find(
-      //             (c) => c.fileName === issue.fileName,
-      //           );
+            try {
+              if (issue.fileName && issue.lineNumber && diffRefs) {
+                const change = changes.find(
+                  (c) => c.fileName === issue.fileName,
+                );
 
-      //           const discussion = await api.MergeRequestDiscussions.create(
-      //             projectId,
-      //             id,
-      //             body,
-      //             {
-      //               position: {
-      //                 baseSha: diffRefs.base_sha,
-      //                 startSha: diffRefs.start_sha,
-      //                 headSha: diffRefs.head_sha,
-      //                 positionType: "text",
-      //                 oldPath: change?.previousFilePath ?? issue.fileName,
-      //                 newPath: issue.fileName,
-      //                 newLine: String(issue.lineNumber),
-      //               },
-      //             },
-      //           );
-      //           results.push(discussion);
-      //         } else {
-      //           const note = await api.MergeRequestNotes.create(
-      //             projectId,
-      //             id,
-      //             body,
-      //           );
-      //           results.push(note);
-      //         }
-      //       } catch (error) {
-      //         console.error(
-      //           `Error posting MR discussion for issue "${issue.description}":`,
-      //           error,
-      //         );
-      //       }
-      //     }
+                const discussion = await api.MergeRequestDiscussions.create(
+                  projectId,
+                  id,
+                  body,
+                  {
+                    position: {
+                      baseSha: diffRefs.base_sha,
+                      startSha: diffRefs.start_sha,
+                      headSha: diffRefs.head_sha,
+                      positionType: "text",
+                      oldPath: change?.previousFilePath ?? issue.fileName,
+                      newPath: issue.fileName,
+                      newLine: String(issue.lineNumber),
+                    },
+                  },
+                );
+                results.push(discussion);
+              } else {
+                const note = await api.MergeRequestNotes.create(
+                  projectId,
+                  id,
+                  body,
+                );
+                results.push(note);
+              }
+            } catch (error) {
+              console.error(
+                `Error posting MR discussion for issue "${issue.description}":`,
+                error,
+              );
+            }
+          }
 
-      //     return results;
-      //   },
-      // );
+          return results;
+        },
+      );
 
-      // return postMrReviews;
+      return postMrReviews;
     }
   },
 );

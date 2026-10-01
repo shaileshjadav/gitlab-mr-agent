@@ -102,7 +102,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             AI code review for your repository that understands your whole codebase, not just the diff.
           </p>
 
-          <div className="mt-8 w-full max-w-xs">
+          <div id="sign-in" className="mt-8 w-full max-w-xs">
             {error && (
               <p
                 role="alert"

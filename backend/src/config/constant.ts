@@ -16,6 +16,11 @@ export const PAGE_CONCURRENCY = 5;
 // Webhook requests to GitLab in flight at once.
 export const HOOK_CONCURRENCY = 5;
 
+// ---- Merge request reviews ----
+
+// Merge requests reviewed per repository per calendar month (UTC), matching the Free plan.
+export const MAX_REVIEWS_PER_MONTH = 5;
+
 // ---- Repository indexing (Inngest) ----
 
 // Files per step: each step's output is persisted by Inngest, so keep batches small enough

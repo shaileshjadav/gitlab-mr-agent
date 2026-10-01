@@ -30,6 +30,21 @@ export function startMergeRequestReview(repositoryId: string, { iid, ...fields }
   });
 }
 
+// How many merge requests the repository has had created this calendar month (UTC), for the monthly review limit.
+// Looked up by provider ids, so the caller doesn't need the repository row first.
+export function countMergeRequestsThisMonth(provider: string, providerRepoId: string) {
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+
+  return prisma.mergeRequest.count({
+    where: {
+      repository: { provider, providerRepoId },
+      createdAt: { gte: monthStart, lt: nextMonthStart },
+    },
+  });
+}
+
 // Swaps the MR's threads for this review's suggestions and marks the review completed, atomically.
 export async function completeMergeRequestReview(mergeRequestId: string, threads: ThreadInput[]) {
   await prisma.$transaction([

@@ -28,6 +28,8 @@ type Plan = {
   features: string[]
   cta: string
   featured?: boolean
+  // Available today, so the button points at the "Continue with GitLab" sign-in instead of opening the waitlist.
+  signsIn?: boolean
 }
 
 const PLANS: Plan[] = [
@@ -39,6 +41,7 @@ const PLANS: Plan[] = [
     description: "Try Codesight on a single repository.",
     features: ["1 project", "5 merge request reviews per month", "Inline MR comments", "MR descriptions, written"],
     cta: "Start for free",
+    signsIn: true,
   },
   {
     id: "pro",
@@ -60,7 +63,17 @@ const PLANS: Plan[] = [
   },
 ]
 
-// Pricing cards for the home page. Billing isn't built yet, so every plan's button opens a waitlist modal.
+// Scrolls back to the hero's "Continue with GitLab" button (wrapped in #sign-in on the home page) and focuses it.
+function goToSignIn() {
+  const button = document.querySelector<HTMLButtonElement>("#sign-in button")
+  if (!button) return
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  button.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" })
+  button.focus({ preventScroll: true })
+}
+
+// Pricing cards for the home page. Free points at the GitLab sign-in; billing isn't built yet, so the paid plans'
+// buttons open a waitlist modal.
 export function Pricing() {
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState(PLANS[0])
@@ -107,7 +120,7 @@ export function Pricing() {
               size="lg"
               variant={p.featured ? "default" : "outline"}
               className="mt-6 h-10 w-full"
-              onClick={() => openWaitlist(p)}
+              onClick={() => (p.signsIn ? goToSignIn() : openWaitlist(p))}
             >
               {p.cta}
             </Button>
