@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Codesight",
+  title: "CodeRoboAI",
   description: "AI merge request reviews for GitLab",
 };
 

@@ -9,7 +9,7 @@ import { fetchMergeRequests, getRepositories, type MergeRequest, type Repository
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "Merge requests · Codesight",
+  title: "Merge requests · CodeRoboAI",
 }
 
 export default async function RepositoryMergeRequestsPage(props: PageProps<"/repositories/[repositoryId]">) {

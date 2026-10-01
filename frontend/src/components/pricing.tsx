@@ -38,7 +38,7 @@ const PLANS: Plan[] = [
     name: "Free",
     price: "$0",
     period: "/month",
-    description: "Try Codesight on a single repository.",
+    description: "Try CodeRoboAI on a single repository.",
     features: ["1 project", "5 merge request reviews per month", "Inline MR comments", "MR descriptions, written"],
     cta: "Start for free",
     signsIn: true,

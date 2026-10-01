@@ -17,12 +17,12 @@ import { ReviewPreview } from "@/components/review-preview"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "Codesight · AI code review for your repository",
+  title: "CodeRoboAI · AI code review for your repository",
 }
 
 const STEPS = [
   { icon: GitPullRequestIcon, label: "Connect a GitLab repo" },
-  { icon: ScanSearchIcon, label: "Codesight reads the whole codebase" },
+  { icon: ScanSearchIcon, label: "CodeRoboAI reads the whole codebase" },
   { icon: MessageSquareCodeIcon, label: "Reviews land inline on every MR" },
 ]
 
@@ -138,7 +138,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               A careful reviewer on every merge request.
             </h2>
             <p className="mt-3 text-muted-foreground text-balance">
-              Codesight reads your code the way your best reviewer does, then leaves the comments they would.
+              CodeRoboAI reads your code the way your best reviewer does, then leaves the comments they would.
             </p>
           </div>
 

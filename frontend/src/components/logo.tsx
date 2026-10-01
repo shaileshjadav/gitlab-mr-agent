@@ -1,7 +1,7 @@
 import { ScanEyeIcon } from "lucide-react"
 import { cn } from "cn"
 
-// Codesight mark + wordmark. `size="lg"` is for the login page; the default suits nav bars.
+// CodeRoboAI mark + wordmark. `size="lg"` is for the login page; the default suits nav bars.
 export function Logo({ size = "default", className }: { size?: "default" | "lg"; className?: string }) {
   const large = size === "lg"
 
@@ -16,7 +16,7 @@ export function Logo({ size = "default", className }: { size?: "default" | "lg";
       >
         <ScanEyeIcon className={large ? "size-5" : "size-4"} />
       </span>
-      Codesight
+      CodeRoboAI
     </span>
   )
 }
