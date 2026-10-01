@@ -4,8 +4,7 @@ import path from "node:path";
 import { pointId, splitCode } from "./chunk.js";
 import { indexChunks, type Chunk, type IndexOptions } from "./upsert.js";
 import type { CodeSymbol } from "./parser.js";
-
-const SYMBOLS_PATH = path.resolve(process.cwd(), ".index/symbols.json");
+import { SYMBOLS_PATH } from "../config/constant.js";
 
 type SymbolFile = {
   repo?: string;

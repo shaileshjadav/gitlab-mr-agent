@@ -1,15 +1,5 @@
 import type { Chunk, File } from "parse-diff";
-
-// Machine-generated files carry no review signal but dominate the byte count
-const SKIP_PATTERNS = [
-  /(^|\/)package-lock\.json$/,
-  /(^|\/)yarn\.lock$/,
-  /(^|\/)pnpm-lock\.yaml$/,
-  /\.min\.(js|css)$/,
-  /(^|\/)(dist|build)\//,
-];
-
-const DIFF_CHAR_BUDGET = 24_000; // ~6k tokens of diff per call
+import { DIFF_CHAR_BUDGET, SKIP_PATTERNS } from "../config/constant.js";
 
 /** The post-image path, falling back to the pre-image for deletions; "" when neither side is a real file */
 export function fileNameOf(file: File): string {

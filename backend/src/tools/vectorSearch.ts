@@ -1,18 +1,7 @@
 import { tool } from "@openai/agents";
 import { z } from "zod";
 import { search } from "../indexer/search.js";
-
-const PAGE_TYPES = [
-  "onboarding",
-  "infra_page",
-  "architecture_diagram",
-  "repo_overview",
-  "layer_page",
-  "module_page",
-  "file_page",
-  "symbol_spotlight",
-  "api_contract",
-] as const;
+import { PAGE_TYPES } from "../config/constant.js";
 
 // Plain JSON Schema instead of Zod, because Zod params force strict mode and smaller
 // models routinely omit the tuning fields. strict:false lets them send `query` alone.

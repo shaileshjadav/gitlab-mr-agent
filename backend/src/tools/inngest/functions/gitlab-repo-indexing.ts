@@ -8,11 +8,7 @@ import {
 } from "../../../indexer/mr.js";
 import { recreateCollection, EMBED_DIMS } from "../../../store/qdrant.js";
 import { setRepositoryIndexingStatus } from "../../../apis/models/repository.model.js";
-
-// Files per step: each step's output is persisted by Inngest, so keep batches small enough
-// that a failure only retries a slice of the repo, and only counts (never file content) are returned
-const FILES_PER_STEP = 25;
-const BLOB_CONCURRENCY = 5;
+import { BLOB_CONCURRENCY, FILES_PER_STEP } from "../../../config/constant.js";
 
 type TreeFile = { path: string; blobId: string };
 

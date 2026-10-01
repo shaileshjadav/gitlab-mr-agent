@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
-
-export const CHUNK_SIZE = 2000; // characters, roughly 500 tokens
-export const CHUNK_OVERLAP = 200;
+import { CHUNK_OVERLAP, CHUNK_SIZE } from "../config/constant.js";
 
 // Qdrant only accepts uint or UUID ids, so hash the natural key into UUID shape
 export function pointId(key: string): string {

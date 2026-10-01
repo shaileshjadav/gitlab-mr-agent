@@ -5,8 +5,7 @@ import {
   EMBED_DIMS,
 } from "../store/qdrant.js";
 import { embed } from "./embedder.js";
-
-const BATCH_SIZE = 16;
+import { BATCH_SIZE } from "../config/constant.js";
 
 export type Chunk = {
   /** Already hashed into Qdrant's id shape — see `pointId` */

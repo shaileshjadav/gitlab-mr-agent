@@ -1,16 +1,9 @@
 import { z } from "zod";
 
 import { mapWithConcurrency } from "./concurrency.js";
+import { MAX_PROJECT_PAGES, MIN_ACCESS_LEVEL, PAGE_CONCURRENCY } from "../config/constant.js";
 
 const GITLAB_URL = process.env.GITLAB_URL ?? "https://gitlab.com";
-
-// GitLab roles: Guest 10, Planner 15, Reporter 20, Developer 30, Maintainer 40, Owner 50.
-// 10 = every project the user is a member of, whatever their role. Raise it (e.g. 30) to hide read-only projects.
-const MIN_ACCESS_LEVEL = 10;
-// Safety cap so one huge account can't make sign-in hang: 20 pages × 100 = 2,000 projects.
-const MAX_PROJECT_PAGES = 20;
-// Page requests in flight at once, to stay well within GitLab rate limits.
-const PAGE_CONCURRENCY = 5;
 
 const gitlabUserSchema = z.object({
   id: z.number(),

@@ -11,64 +11,7 @@ import {
 } from "./codeParser.js";
 import { indexChunks, type Chunk, type IndexOptions } from "./upsert.js";
 import { pointId } from "./chunk.js";
-
-const REPO_ROOT = path.resolve(process.cwd(), "repo/popconssvc");
-const OUT_FILE = path.resolve(process.cwd(), ".index/symbols.json");
-
-/**
- * Dotted file extension -> the undotted extension CodeParser knows. Variants share a grammar:
- * .mjs/.cjs are ES/CommonJS JavaScript, .mts/.cts the same for TypeScript.
- */
-const EXT_TO_PARSER: Record<string, FileExtension> = {
-  ".js": "js",
-  ".mjs": "js",
-  ".cjs": "js",
-  ".jsx": "jsx",
-  ".ts": "ts",
-  ".mts": "ts",
-  ".cts": "ts",
-  ".tsx": "tsx",
-  ".py": "py",
-  ".php": "php",
-  ".rb": "rb",
-  ".go": "go",
-  ".css": "css",
-  ".java": "java",
-};
-
-export const SOURCE_EXTS = new Set(Object.keys(EXT_TO_PARSER));
-
-// Directories that never hold first-party source
-const SKIP_DIRS = new Set([
-  "node_modules",
-  ".git",
-  "coverage",
-  "dist",
-  "build",
-  ".husky",
-  ".vscode",
-  // Python virtualenvs and caches
-  "venv",
-  ".venv",
-  "__pycache__",
-  ".pytest_cache",
-  ".mypy_cache",
-  // Go modules and Composer/Bundler dependencies
-  "vendor",
-  // Maven/Gradle build output and caches
-  "target",
-  ".gradle",
-]);
-
-// Vendored and generated bundles carry no review signal — the three swagger-ui
-// files alone are 1.6 MB and account for most of the nodes in the whole repo
-const SKIP_FILES = [
-  /(^|\/)docs\/api\/swagger-ui/,
-  /\.min\.(js|css)$/,
-  /-bundle\.js$/,
-  // Type declarations are generated or third-party, and hold no implementation to review
-  /\.d\.[cm]?ts$/,
-];
+import { EXT_TO_PARSER, REPO_ROOT, SKIP_DIRS, SKIP_FILES, SOURCE_EXTS, SYMBOLS_PATH } from "../config/constant.js";
 
 /**
  * Whether a repo-relative posix path is first-party source worth indexing. Applies the same
@@ -472,7 +415,7 @@ export async function parseRepo(
 }
 
 export async function indexCodeSymbols(
-  filePath: string = OUT_FILE,
+  filePath: string = SYMBOLS_PATH,
   options: IndexOptions = {},
 ) {
   const raw = await readFile(filePath, "utf8").catch(() => null);
@@ -534,9 +477,9 @@ export function toChunks(files: ParsedFile[]): Chunk[] {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const files = await parseRepo();
 
-  await mkdir(path.dirname(OUT_FILE), { recursive: true });
-  await writeFile(OUT_FILE, JSON.stringify(files, null, 2), "utf8");
-  await indexCodeSymbols(OUT_FILE, {
+  await mkdir(path.dirname(SYMBOLS_PATH), { recursive: true });
+  await writeFile(SYMBOLS_PATH, JSON.stringify(files, null, 2), "utf8");
+  await indexCodeSymbols(SYMBOLS_PATH, {
     reset: process.argv.includes("--reset"),
   });
 }

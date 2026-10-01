@@ -18,9 +18,7 @@ import {
   setUserRepositoryLinks,
   upsertRepositories,
 } from "../models/repository.model.js";
-
-// Webhook requests to GitLab in flight at once.
-const HOOK_CONCURRENCY = 5;
+import { BOT_ACCESS_LEVEL, HOOK_CONCURRENCY } from "../../config/constant.js";
 
 export type ConnectFailure = {
   providerRepoId: string;
@@ -28,21 +26,14 @@ export type ConnectFailure = {
   error: GitLabHookError;
 };
 
-// Developer is the lowest role that can both comment on and edit a merge request.
-const BOT_ACCESS_LEVEL = 30;
-
-// The GitLab user (GITLAB_BOT_USERNAME) whose token (`gitlab_token`) the review jobs run as. Null when no bot is
-// configured, in which case membership is left to whoever manages `gitlab_token`.
-async function resolveBotUserId(
-  token: string,
-): Promise<number | null | "not_found"> {
+// The GitLab user (GITLAB_BOT_USERNAME) whose token (`gitlab_token`) the review jobs run as. Required.
+async function resolveBotUserId(token: string): Promise<number | "not_found"> {
   const username = process.env.GITLAB_BOT_USERNAME?.trim();
 
   if (!username) {
     throw new Error(
       "GITLAB_BOT_USERNAME is not configured; cannot add the review bot to repositories",
     );
-    return null;
   }
 
   return (await fetchGitLabUserIdByUsername(token, username)) ?? "not_found";
@@ -85,7 +76,7 @@ export async function listAvailableGitLabRepositories(
 // Replaces the user's connected repositories with the selected GitLab project ids:
 // 1. ids are checked against the user's own GitLab projects, so nobody can connect a repo they aren't a member of;
 // 2. each selected repo gets the review bot (GITLAB_BOT_USERNAME) as a Developer member and a merge request + push
-//    webhook (unless it already has one); repos where either fails (e.g. the user isn't a Maintainer) are reported
+//    webhook (unless it already has one); repos where either fails (e.g. the user lost the Maintainer role) are reported
 //    in `failures` and not connected;
 // 3. repos the user deselected lose their webhook once no other user is connected to them.
 export async function connectGitLabRepositories(
@@ -129,26 +120,24 @@ export async function connectGitLabRepositories(
     async (repo) => {
       // Checked on every save, also for already-connected repos, so the bot is (re-)added wherever it's missing.
       // An already-connected repo stays connected if that fails; disconnecting it would also delete its webhook.
-      if (botUserId !== null) {
-        const member = await ensureGitLabProjectMember(
-          token,
-          repo.providerRepoId,
-          botUserId,
-          BOT_ACCESS_LEVEL,
-        );
-        if (!member.ok && !repo.webhookId) {
-          failures.push({
-            providerRepoId: repo.providerRepoId,
-            pathWithNamespace: repo.pathWithNamespace,
-            error: member.error,
-          });
-          return null;
-        }
-        if (!member.ok)
-          console.warn(
-            `Couldn't add the review bot to ${repo.pathWithNamespace}: ${member.error}`,
-          );
+      const member = await ensureGitLabProjectMember(
+        token,
+        repo.providerRepoId,
+        botUserId,
+        BOT_ACCESS_LEVEL,
+      );
+      if (!member.ok && !repo.webhookId) {
+        failures.push({
+          providerRepoId: repo.providerRepoId,
+          pathWithNamespace: repo.pathWithNamespace,
+          error: member.error,
+        });
+        return null;
       }
+      if (!member.ok)
+        console.warn(
+          `Couldn't add the review bot to ${repo.pathWithNamespace}: ${member.error}`,
+        );
 
       if (repo.webhookId) return repo.id;
 

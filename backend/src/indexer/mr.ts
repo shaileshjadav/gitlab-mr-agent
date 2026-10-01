@@ -2,9 +2,9 @@ import path from "node:path";
 import {
   parseSource,
   toChunks,
-  SOURCE_EXTS,
   type ParsedFile,
 } from "./parser.js";
+import { SOURCE_EXTS } from "../config/constant.js";
 import { indexChunks } from "./upsert.js";
 import { qdrant } from "../store/qdrant.js";
 
