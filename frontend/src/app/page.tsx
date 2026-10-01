@@ -12,6 +12,7 @@ import {
 
 import { GitLabSignIn } from "@/components/gitlab-sign-in"
 import { Logo } from "@/components/logo"
+import { Pricing } from "@/components/pricing"
 import { ReviewPreview } from "@/components/review-preview"
 import { getAccessToken } from "@/lib/session"
 
@@ -152,6 +153,20 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section id="pricing" aria-labelledby="pricing-heading" className="mt-24 w-full scroll-mt-8">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">Pricing</p>
+            <h2 id="pricing-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              Start free. Scale when your team does.
+            </h2>
+            <p className="mt-3 text-muted-foreground text-balance">
+              Pick the plan that fits how many repositories you want reviewed.
+            </p>
+          </div>
+
+          <Pricing />
         </section>
       </main>
     </div>

@@ -135,3 +135,23 @@ model UserRepository {
   @@index([repositoryId])
   @@map("user_repositories")
 }
+
+// Plans offered on the pricing page; billing isn't built yet, so picking one joins its waitlist.
+enum WaitlistPlan {
+  free
+  pro
+  custom
+
+  @@map("waitlist_plan")
+}
+
+// Someone who asked to be told when a plan opens. One row per email and plan; signing up again is a no-op.
+model WaitlistEntry {
+  id        String       @id @default(uuid()) @db.Uuid
+  email     String
+  plan      WaitlistPlan
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@unique([email, plan])
+  @@map("waitlist_entries")
+}
