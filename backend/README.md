@@ -128,6 +128,7 @@ All endpoints take `Authorization: Bearer <GitLab OAuth access token>`. The back
 | `GET` | `/api/repositories` | GitLab token + registered user | The user's **connected** repositories, from the database. |
 | `GET` | `/api/repositories/available` | GitLab token + registered user | GitLab projects the user **could** connect, fetched live (not stored), each with a `connected` flag. |
 | `PUT` | `/api/repositories` | GitLab token + registered user | Body `{ "providerRepoIds": ["123", ...] }`. Sets the connected repositories to this selection, adding a webhook and the review bot to each (see [Webhooks](#webhooks)). Returns `{ repositories, failures }`; repos whose webhook or bot membership couldn't be set up are in `failures` and not connected. `403` with `unknownIds` if any id isn't one of the user's GitLab projects; `503` if `WEBHOOK_BASE_URL` is unset or `GITLAB_BOT_USERNAME` doesn't match a GitLab user; `500` if `GITLAB_BOT_USERNAME` is unset. |
+| `POST` | `/api/waitlist` | None (public) | Body `{ "email": "...", "plan": "free" \| "pro" \| "custom" }`. Adds the email to that plan's waitlist (`waitlist_entries`; billing isn't built yet). `204` on success, including when the email already joined that plan; `400` for an invalid email or plan. |
 | `POST` | `/api/webhooks/gitlab` | Per-repo webhook secret (`X-Gitlab-Token`) | Receives GitLab merge request and push events. Called by GitLab, not users. |
 
 Routes behind "registered user" also run `requireUser`, which returns `403` if the user has never signed in.
