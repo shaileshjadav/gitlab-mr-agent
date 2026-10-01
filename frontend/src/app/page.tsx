@@ -16,7 +16,7 @@ import { ReviewPreview } from "@/components/review-preview"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "Codesight · AI code review for GitLab",
+  title: "Codesight · AI code review for your repository",
 }
 
 const STEPS = [
@@ -90,7 +90,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
           <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">
             <span aria-hidden className="size-1.5 rounded-full bg-brand" />
-            AI code review · GitLab
+            AI code review · Your Repository
           </p>
 
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
@@ -98,7 +98,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             <em className="font-semibold text-primary">would miss.</em>
           </h1>
           <p className="mt-4 max-w-md text-muted-foreground text-balance">
-            AI code review for GitLab that understands your whole repository, not just the diff.
+            AI code review for your repository that understands your whole codebase, not just the diff.
           </p>
 
           <div className="mt-8 w-full max-w-xs">
