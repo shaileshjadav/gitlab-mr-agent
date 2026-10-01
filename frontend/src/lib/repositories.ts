@@ -65,7 +65,7 @@ export async function fetchMergeRequests(token: string, repositoryId: string) {
   return data
 }
 
-// Why the backend couldn't add its webhook to a repo (so the repo wasn't connected).
+// Why the backend couldn't add its webhook or review bot to a repo (so the repo wasn't connected).
 export type ConnectFailure = {
   providerRepoId: string
   pathWithNamespace: string

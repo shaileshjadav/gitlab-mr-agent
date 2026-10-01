@@ -41,6 +41,10 @@ export async function connectRepositories(req: Request, res: Response<unknown, A
     res.status(503).json({ error: "WEBHOOK_BASE_URL is not configured on the backend" });
     return;
   }
+  if (!result.ok && result.error === "bot_user_not_found") {
+    res.status(503).json({ error: "GITLAB_BOT_USERNAME doesn't match a GitLab user" });
+    return;
+  }
   if (!result.ok) {
     res.status(403).json({ error: "some repositories are not accessible", unknownIds: result.unknownIds });
     return;

@@ -40,7 +40,12 @@ export const gitlabMRReview = inngest.createFunction(
     onFailure: async ({ event }) => {
       const attributes = event.data.event.data?.object_attributes;
       if (attributes?.id && attributes?.project_id) {
-        await setMergeRequestReviewStatus("gitlab", String(attributes.project_id), Number(attributes.id), "failed");
+        await setMergeRequestReviewStatus(
+          "gitlab",
+          String(attributes.project_id),
+          Number(attributes.id),
+          "failed",
+        );
       }
     },
   },
@@ -89,14 +94,19 @@ export const gitlabMRReview = inngest.createFunction(
 
       // Null when the project isn't a connected repository (e.g. a manually sent event); nothing is stored then.
       const mergeRequestId = await step.run("Save Merge Request", async () => {
-        const repository = await findRepositoryByProviderId("gitlab", String(projectId));
+        const repository = await findRepositoryByProviderId(
+          "gitlab",
+          String(projectId),
+        );
         if (!repository) return null;
 
         const mergeRequest = await startMergeRequestReview(repository.id, {
           iid: mrDetails.number,
           title: mrDetails.title,
           webUrl: mrDetails.webUrl,
-          authorUsername: (mrDetails.author as { username?: string } | null)?.username ?? null,
+          authorUsername:
+            (mrDetails.author as { username?: string } | null)?.username ??
+            null,
           sourceBranch: mrDetails.sourceBranch,
           targetBranch: mrDetails.targetBranch,
           state: mrDetails.status,
@@ -139,7 +149,9 @@ export const gitlabMRReview = inngest.createFunction(
 
       if (changes.length === 0) {
         if (mergeRequestId) {
-          await step.run("Save Review Threads", () => completeMergeRequestReview(mergeRequestId, []));
+          await step.run("Save Review Threads", () =>
+            completeMergeRequestReview(mergeRequestId, []),
+          );
         }
         return {
           message: "No changes found for the merge request.",
@@ -241,20 +253,20 @@ export const gitlabMRReview = inngest.createFunction(
         },
       );
 
-      // const postMRDescription = await step.run(
-      //   "Post Merge Request Description",
-      //   async () => {
-      //     try {
-      //       const updatedMR = await api.MergeRequests.edit(projectId, id, {
-      //         description: mrDescription,
-      //       });
-      //       return updatedMR;
-      //     } catch (error) {
-      //       console.error("Error posting merge request description:", error);
-      //       throw error;
-      //     }
-      //   },
-      // );
+      const postMRDescription = await step.run(
+        "Post Merge Request Description",
+        async () => {
+          try {
+            const updatedMR = await api.MergeRequests.edit(projectId, id, {
+              description: mrDescription,
+            });
+            return updatedMR;
+          } catch (error) {
+            console.error("Error posting merge request description:", error);
+            throw error;
+          }
+        },
+      );
 
       const mrReviews = await step.run(
         "Generate-MR-Review",
@@ -294,7 +306,9 @@ export const gitlabMRReview = inngest.createFunction(
               filePath: issue.fileName,
               // The model sometimes returns fractional or negative lines; keep only usable ones.
               lineNumber:
-                issue.lineNumber && Number.isInteger(issue.lineNumber) && issue.lineNumber > 0
+                issue.lineNumber &&
+                Number.isInteger(issue.lineNumber) &&
+                issue.lineNumber > 0
                   ? issue.lineNumber
                   : null,
               description: issue.description,

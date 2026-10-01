@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button"
 import type { AvailableRepository, ConnectFailure } from "@/lib/repositories"
 
 const FAILURE_REASONS: Record<ConnectFailure["error"], string> = {
-  insufficient_role: "you need the Maintainer or Owner role to add a webhook",
+  insufficient_role: "you need the Maintainer or Owner role on this project",
   insufficient_scope: "sign out and sign in again to grant the api permission",
   not_found: "the project wasn't found on GitLab",
-  failed: "GitLab rejected the webhook, please try again",
+  failed: "something went wrong, please try again",
 }
 
 export function RepositoryPicker({ available }: { available: AvailableRepository[] }) {
@@ -150,7 +150,7 @@ export function RepositoryPicker({ available }: { available: AvailableRepository
         <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
           <p className="font-medium text-destructive">
             {failures.length === 1 ? "1 repository wasn't" : `${failures.length} repositories weren't`} connected
-            because its webhook couldn&apos;t be created:
+            because something went wrong:
           </p>
           <ul className="mt-1 list-disc pl-5 text-muted-foreground">
             {failures.map((failure) => (
