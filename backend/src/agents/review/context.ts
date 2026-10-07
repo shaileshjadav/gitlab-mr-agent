@@ -1,0 +1,60 @@
+import { search } from "../../indexer/search.js";
+
+export interface SearchMatch {
+  id: string | number;
+  score: number;
+  payload?: Record<string, unknown> | null;
+}
+
+export type RetrievedContext = {
+  matches: SearchMatch[];
+  /** false when the file had no records of its own and we fell back to a repo-wide search */
+  scoped: boolean;
+  /** The matches rendered for a prompt */
+  text: string;
+};
+
+/**
+ * Records for this exact file first. The path lives in `target_path`, and matching it as
+ * `text` (not `value`) also reaches that file's `path::symbol` declaration records.
+ * Not every file is indexed, so fall back to an unfiltered search.
+ */
+export async function retrieveContext(
+  collectionName: string,
+  fileName: string,
+  query: string,
+): Promise<RetrievedContext> {
+  const filter = { must: [{ key: "target_path", match: { text: fileName } }] };
+
+  const scoped = await search(collectionName, query, 10, filter);
+  const matches =
+    scoped.length > 0 ? scoped : await search(collectionName, query, 5);
+
+  return {
+    matches,
+    scoped: scoped.length > 0,
+    text: renderMatches(matches),
+  };
+}
+
+function renderMatches(matches: SearchMatch[]): string {
+  return matches
+    .map((match, index) => {
+      const payload = (match.payload ?? {}) as {
+        target_path?: string;
+        content?: string;
+      };
+
+      // The indexer stores one path field: `src/x/y.js` for a file page,
+      // `src/x/y.js::someFunction` for a symbol page
+      const [file, symbol] = (payload.target_path ?? "").split("::");
+
+      return `
+File: ${file || "Unknown"}
+\`\`\`
+${payload.content ?? ""}
+\`\`\`
+`;
+    })
+    .join("\n");
+}

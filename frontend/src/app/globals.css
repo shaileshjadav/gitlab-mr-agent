@@ -1,0 +1,177 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* CodeRoboAI palette: cream #fdfbec, ink #11141c, sage #588a7e.
+   --brand is the sage itself, for fills and graphics (logo tile, icons, highlights). Text on it would be under 4.5:1,
+   so buttons and green text use --primary, a deeper sage in light mode and a lighter one on ink. */
+:root {
+  --background: #fdfbec;
+  --foreground: #11141c;
+  --card: #f6f2dc;
+  --card-foreground: #11141c;
+  --popover: #fffef7;
+  --popover-foreground: #11141c;
+  --primary: #3f6a60;
+  --primary-foreground: #fdfbec;
+  --secondary: #ebe6cd;
+  --secondary-foreground: #11141c;
+  --muted: #ebe6cd;
+  --muted-foreground: #464b56;
+  --accent: #e4dec2;
+  --accent-foreground: #11141c;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #d8d2b8;
+  --input: #cbc4a6;
+  --ring: #588a7e;
+  --chart-1: #588a7e;
+  --chart-2: #3f6a60;
+  --chart-3: #8fb5aa;
+  --chart-4: #5b606b;
+  --chart-5: #11141c;
+  --radius: 0.625rem;
+  --brand: #588a7e;
+  --brand-foreground: #fdfbec;
+  --sidebar: #f7f4e2;
+  --sidebar-foreground: #11141c;
+  --sidebar-primary: #3f6a60;
+  --sidebar-primary-foreground: #fdfbec;
+  --sidebar-accent: #ebe7d1;
+  --sidebar-accent-foreground: #11141c;
+  --sidebar-border: #e7e3cf;
+  --sidebar-ring: #588a7e;
+}
+
+/* Ink surfaces: also applied locally (class="dark") to the code-window preview on the login page. */
+.dark {
+  --background: #11141c;
+  --foreground: #fdfbec;
+  --card: #171b25;
+  --card-foreground: #fdfbec;
+  --popover: #171b25;
+  --popover-foreground: #fdfbec;
+  --primary: #8dbcaf;
+  --primary-foreground: #11141c;
+  --secondary: #222735;
+  --secondary-foreground: #fdfbec;
+  --muted: #222735;
+  --muted-foreground: #9ca1ab;
+  --accent: #222735;
+  --accent-foreground: #fdfbec;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: rgb(253 251 236 / 10%);
+  --input: rgb(253 251 236 / 15%);
+  --ring: #588a7e;
+  --chart-1: #8dbcaf;
+  --chart-2: #588a7e;
+  --chart-3: #3f6a60;
+  --chart-4: #9ca1ab;
+  --chart-5: #fdfbec;
+  --brand: #588a7e;
+  --brand-foreground: #fdfbec;
+  --sidebar: #11141c;
+  --sidebar-foreground: #fdfbec;
+  --sidebar-primary: #588a7e;
+  --sidebar-primary-foreground: #fdfbec;
+  --sidebar-accent: #222735;
+  --sidebar-accent-foreground: #fdfbec;
+  --sidebar-border: rgb(253 251 236 / 10%);
+  --sidebar-ring: #588a7e;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+/* Login review preview: diff lines appear, a scan passes over them, then the finding and comment land.
+   Applied only under `motion-safe:`, so with reduced motion everything is simply shown. */
+@keyframes cs-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes cs-scan {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes cs-flag {
+  from {
+    background-color: transparent;
+    box-shadow: inset 2px 0 0 transparent;
+  }
+}
+
+@keyframes cs-comment-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}

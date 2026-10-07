@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: mr_agent_postgres
+    environment:
+      POSTGRES_USER: mr_agent
+      POSTGRES_PASSWORD: mr_agent
+      POSTGRES_DB: mr_agent
+    ports:
+      # 5433 on the host so it doesn't clash with another local Postgres on 5432
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+volumes:
+  postgres_data:

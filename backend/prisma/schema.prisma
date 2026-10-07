@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// One row per external identity; the same person signing in with another provider gets a separate row.
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  provider          String
+  providerAccountId String   @map("provider_account_id")
+  username          String?
+  name              String?
+  email             String?
+  avatarUrl         String?  @map("avatar_url")
+  lastLoginAt       DateTime @default(now()) @map("last_login_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  repositories UserRepository[]
+
+  @@unique([provider, providerAccountId])
+  @@index([email])
+  @@map("users")
+}
+
+// A repository on a git provider, shared by every user who has access to it.
+model Repository {
+  id                String         @id @default(uuid()) @db.Uuid
+  provider          String
+  providerRepoId    String         @map("provider_repo_id")
+  name              String
+  pathWithNamespace String         @map("path_with_namespace")
+  webUrl            String         @map("web_url")
+  defaultBranch     String?        @map("default_branch")
+  visibility        String?
+  // Provider-side webhook Codesight created on this repo (one per repo, shared by all its users).
+  webhookId         String?        @map("webhook_id")
+  // SHA-256 of the webhook's secret token; the plain token only ever lives on the provider.
+  webhookSecretHash String?        @map("webhook_secret_hash")
+  // Where the repo's code index stands; set to queued on connect, then updated by gitlab-repo-indexing.
+  indexingStatus    IndexingStatus @default(not_indexed) @map("indexing_status")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  users         UserRepository[]
+  mergeRequests MergeRequest[]
+
+  @@unique([provider, providerRepoId])
+  @@map("repositories")
+}
+
+// A merge request on a connected repository that Codesight has reviewed (or is reviewing).
+model MergeRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  repositoryId   String       @map("repository_id") @db.Uuid
+  // Project-scoped MR number (GitLab `iid`, the `!123` in the UI).
+  iid            Int
+  title          String
+  webUrl         String?      @map("web_url")
+  authorUsername String?      @map("author_username")
+  sourceBranch   String?      @map("source_branch")
+  targetBranch   String?      @map("target_branch")
+  // Provider-side state: opened, closed, merged, locked.
+  state          String?
+  reviewStatus   ReviewStatus @default(pending) @map("review_status")
+  // Commit the latest review ran against.
+  headSha        String?      @map("head_sha")
+  reviewedAt     DateTime?    @map("reviewed_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  repository Repository           @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  threads    MergeRequestThread[]
+
+  @@unique([repositoryId, iid])
+  @@map("merge_requests")
+}
+
+enum ReviewStatus {
+  pending
+  in_progress
+  completed
+  failed
+
+  @@map("review_status")
+}
+
+// One review suggestion on a merge request; the set is replaced each time the MR is re-reviewed.
+model MergeRequestThread {
+  id               String   @id @default(uuid()) @db.Uuid
+  mergeRequestId   String   @map("merge_request_id") @db.Uuid
+  // As produced by the review agent, e.g. "bug", "security vulnerability".
+  category         String
+  // low, medium, high
+  severity         String
+  // New-side path and line the suggestion is anchored to; null for MR-level comments.
+  filePath         String?  @map("file_path")
+  lineNumber       Int?     @map("line_number")
+  description      String
+  suggestion       String?
+  // Provider discussion/note id once the thread is posted to the MR.
+  providerThreadId String?  @map("provider_thread_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  mergeRequest MergeRequest @relation(fields: [mergeRequestId], references: [id], onDelete: Cascade)
+
+  @@index([mergeRequestId])
+  @@map("merge_request_threads")
+}
+
+enum IndexingStatus {
+  not_indexed
+  queued
+  indexing
+  indexed
+  failed
+
+  @@map("indexing_status")
+}
+
+// Which users can manage which repositories; rewritten from the provider on every sign-in.
+model UserRepository {
+  userId       String   @map("user_id") @db.Uuid
+  repositoryId String   @map("repository_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, repositoryId])
+  @@index([repositoryId])
+  @@map("user_repositories")
+}
+
+// Plans offered on the pricing page; billing isn't built yet, so picking one joins its waitlist.
+enum WaitlistPlan {
+  free
+  pro
+  custom
+
+  @@map("waitlist_plan")
+}
+
+// Someone who asked to be told when a plan opens. One row per email and plan; signing up again is a no-op.
+model WaitlistEntry {
+  id        String       @id @default(uuid()) @db.Uuid
+  email     String
+  plan      WaitlistPlan
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@unique([email, plan])
+  @@map("waitlist_entries")
+}

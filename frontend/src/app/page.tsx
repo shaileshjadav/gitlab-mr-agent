@@ -1,0 +1,174 @@
+import type { Metadata } from "next"
+import { redirect } from "next/navigation"
+import {
+  CodeXmlIcon,
+  FileTextIcon,
+  GitPullRequestIcon,
+  MessageSquareCodeIcon,
+  ScanSearchIcon,
+  ShieldAlertIcon,
+  type LucideIcon,
+} from "lucide-react"
+
+import { GitLabSignIn } from "@/components/gitlab-sign-in"
+import { Logo } from "@/components/logo"
+import { Pricing } from "@/components/pricing"
+import { ReviewPreview } from "@/components/review-preview"
+import { getAccessToken } from "@/lib/session"
+
+export const metadata: Metadata = {
+  title: "CodeRoboAI · AI code review for your repository",
+}
+
+const STEPS = [
+  { icon: GitPullRequestIcon, label: "Connect a GitLab repo" },
+  { icon: ScanSearchIcon, label: "CodeRoboAI reads the whole codebase" },
+  { icon: MessageSquareCodeIcon, label: "Reviews land inline on every MR" },
+]
+
+const FEATURES: { icon: LucideIcon; title: string; description: string }[] = [
+  {
+    icon: ScanSearchIcon,
+    title: "Repo-aware context",
+    description:
+      "Your codebase is indexed for semantic search, so every review sees the code a change touches, not just the diff.",
+  },
+  {
+    icon: MessageSquareCodeIcon,
+    title: "Inline MR comments",
+    description: "Findings are anchored to the exact file and line, right where your team already reviews.",
+  },
+  {
+    icon: ShieldAlertIcon,
+    title: "Severity you can triage",
+    description: "Bugs, security issues, breaking changes and performance concerns, each ranked low, medium or high.",
+  },
+  {
+    icon: FileTextIcon,
+    title: "MR descriptions, written",
+    description: "A structured summary of each change: what it does, database changes, and release notes.",
+  },
+  {
+    icon: GitPullRequestIcon,
+    title: "Reviews on every push",
+    description: "A webhook starts a review when an MR is opened, reopened or gets new commits. Nothing to trigger.",
+  },
+  {
+    icon: CodeXmlIcon,
+    title: "Polyglot by default",
+    description: "TypeScript, JavaScript, Python, Go, Java, PHP and Ruby, parsed into functions and classes.",
+  },
+]
+
+// Where to go after sign-in. Only same-origin relative paths, so ?callbackUrl can't redirect off-site;
+// never "/" itself, since a signed-in visit here redirects and would loop.
+function safeCallbackUrl(value: string | string[] | undefined) {
+  const url = Array.isArray(value) ? value[0] : value
+  return url?.startsWith("/") && !url.startsWith("//") && url !== "/" ? url : "/repositories"
+}
+
+// Public home page: the landing page and sign-in in one. Signed-in visitors go straight to the app.
+export default async function HomePage({ searchParams }: PageProps<"/">) {
+  const { callbackUrl, error } = await searchParams
+  const redirectTo = safeCallbackUrl(callbackUrl)
+
+  // Same check as proxy.ts, so an expired session stays here instead of bouncing back and forth.
+  if (await getAccessToken()) {
+    redirect(redirectTo)
+  }
+
+  return (
+    <div className="relative isolate flex min-h-svh flex-1 flex-col overflow-hidden bg-background text-foreground">
+      {/* Soft brand glow behind the hero; decorative only. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute top-0 left-1/2 -z-10 size-[42rem] -translate-x-1/2 rounded-full bg-brand/15 blur-3xl"
+      />
+
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center px-4 pt-16 pb-20 sm:pt-24">
+        <section className="flex w-full max-w-2xl flex-col items-center text-center">
+          <Logo size="lg" />
+
+          <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">
+            <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+            AI code review · Your Repository
+          </p>
+
+          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
+            See what your reviewers{" "}
+            <em className="font-semibold text-primary">would miss.</em>
+          </h1>
+          <p className="mt-4 max-w-md text-muted-foreground text-balance">
+            AI code review for your repository that understands your whole codebase, not just the diff.
+          </p>
+
+          <div id="sign-in" className="mt-8 w-full max-w-xs">
+            {error && (
+              <p
+                role="alert"
+                className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                Sign-in failed. Please try again.
+              </p>
+            )}
+            <GitLabSignIn callbackUrl={redirectTo} />
+          </div>
+
+          <ReviewPreview className="mt-14 w-full" />
+
+          <ol className="mt-10 grid w-full gap-4 text-sm text-muted-foreground sm:grid-cols-3">
+            {STEPS.map(({ icon: Icon, label }, i) => (
+              <li key={label} className="flex items-center gap-3 text-left sm:flex-col sm:text-center">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand/15 text-primary">
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                <span>
+                  <span className="sr-only">Step {i + 1}: </span>
+                  {label}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section aria-labelledby="features-heading" className="mt-24 w-full">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">Features</p>
+            <h2 id="features-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              A careful reviewer on every merge request.
+            </h2>
+            <p className="mt-3 text-muted-foreground text-balance">
+              CodeRoboAI reads your code the way your best reviewer does, then leaves the comments they would.
+            </p>
+          </div>
+
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, description }) => (
+              <li key={title} className="rounded-xl border border-border bg-card p-5">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-primary">
+                  <Icon className="size-4.5" aria-hidden />
+                </span>
+                <h3 className="mt-4 font-medium">{title}</h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="pricing" aria-labelledby="pricing-heading" className="mt-24 w-full scroll-mt-8">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">Pricing</p>
+            <h2 id="pricing-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              Start free. Scale when your team does.
+            </h2>
+            <p className="mt-3 text-muted-foreground text-balance">
+              Pick the plan that fits how many repositories you want reviewed.
+            </p>
+          </div>
+
+          <Pricing />
+        </section>
+      </main>
+    </div>
+  )
+}
