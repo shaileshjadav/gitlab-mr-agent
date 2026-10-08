@@ -5,21 +5,19 @@ on:
     branches:
       - main
 
+# One deploy at a time, so two pushes never run migrations or builds over each other
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    
+
+    # Everything runs on the server over one SSH connection; each ::group:: shows up
+    # as its own collapsible section in the Actions log
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false # Disable automatic npm caching if not required
-
-      - name: Deploy Via SSH
+      - name: Deploy via SSH
         uses: appleboy/ssh-action@master
         with:
           host: ${{ secrets.SSH_HOST }}
@@ -27,26 +25,32 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || '22' }}
           script: |
-            # Navigate to application directory
-            cd '/var/www/gitlab-mr-agent'
-            
-            # Pull latest changes
-            git pull origin main
-            
-            # Install backend dependencies with increased memory limit
-            cd backend
-            
-            npm install 
-            # npm ci
-            
-            ## Database Migration
-            npx prisma generate
-            npx prisma migrate deploy
-            
-            # Build TypeScript application with memory limit
-            npm run build
-            
-            # Start the application directly
-            pm2 restart coderoboai
+            # Stop at the first failing command, so a broken install or migration never reaches the restart
+            set -e
 
-            
+            echo "::group::Pull latest code"
+            cd '/var/www/gitlab-mr-agent'
+            git pull origin main
+            echo "::endgroup::"
+
+            cd backend
+
+            echo "::group::Install dependencies"
+            npm ci
+            echo "::endgroup::"
+
+            echo "::group::Generate Prisma client"
+            npx prisma generate
+            echo "::endgroup::"
+
+            echo "::group::Run database migrations"
+            npx prisma migrate deploy
+            echo "::endgroup::"
+
+            echo "::group::Build application"
+            npm run build
+            echo "::endgroup::"
+
+            echo "::group::Restart application"
+            pm2 restart coderoboai
+            echo "::endgroup::"
