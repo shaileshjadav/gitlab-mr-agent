@@ -46,7 +46,7 @@ jobs:
             cd backend
 
             echo "::group::Install dependencies"
-            npm ci
+            npm install
             echo "::endgroup::"
 
             echo "::group::Generate Prisma client"
