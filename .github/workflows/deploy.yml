@@ -5,63 +5,100 @@ on:
     branches:
       - main
 
-# One deploy at a time, so two pushes never run migrations or builds over each other
+# One deploy at a time, so two pushes never run migrations or swap files over each other
 concurrency:
   group: deploy-production
   cancel-in-progress: false
+
+env:
+  APP_DIR: /var/www/gitlab-mr-agent/backend
+  UPLOAD_DIR: /tmp/coderoboai-deploy
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
-    # Everything runs on the server over one SSH connection; each ::group:: shows up
-    # as its own collapsible section in the Actions log
+    defaults:
+      run:
+        working-directory: backend
+
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@master
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Keep this on the same major version as the server's Node
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          command_timeout: 30m
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # The server is too small to install (the tree-sitter grammars compile native code), so
+      # install, generate the Prisma client and build here instead
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      # Drop devDependencies so only what dist/ needs at runtime is shipped; the Prisma CLI is a
+      # regular dependency so migrations can still run on the server
+      - name: Prune dev dependencies
+        run: npm prune --omit=dev
+
+      - name: Package release
+        run: |
+          tar -czf ../release.tgz \
+            dist node_modules prisma prisma.config.ts package.json package-lock.json
+
+      - name: Upload release to server
+        uses: appleboy/scp-action@v1
+        with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || '22' }}
+          source: release.tgz
+          target: ${{ env.UPLOAD_DIR }}
+
+      - name: Migrate and restart on server
+        uses: appleboy/ssh-action@master
+        with:
+          command_timeout: 15m
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT || '22' }}
+          envs: APP_DIR,UPLOAD_DIR
           script: |
-            # A non-interactive SSH shell skips ~/.bashrc, so load nvm ourselves to get node, npm and pm2
+            # A non-interactive SSH shell skips ~/.bashrc, so load nvm ourselves to get node and pm2
             export NVM_DIR="$HOME/.nvm"
             [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
-            # Stop at the first failing command, so a broken install or migration never reaches the restart
+            # Stop at the first failing command, so a failed migration never reaches the restart
             set -e
+            echo "Using node $(node -v)"
 
-            if ! command -v npm >/dev/null; then
-              echo "::error::npm not found on PATH ($PATH). Run 'which npm' on the server and add its folder to PATH here."
-              exit 1
-            fi
-            echo "Using node $(node -v), npm $(npm -v)"
+            echo "::group::Unpack release"
+            rm -rf "$UPLOAD_DIR/release"
+            mkdir -p "$UPLOAD_DIR/release"
+            tar -xzf "$UPLOAD_DIR/release.tgz" -C "$UPLOAD_DIR/release"
 
-            echo "::group::Pull latest code"
-            cd '/var/www/gitlab-mr-agent'
-            git pull origin main
-            echo "::endgroup::"
-
-            cd backend
-
-            echo "::group::Install dependencies"
-            npm install
-            echo "::endgroup::"
-
-            echo "::group::Generate Prisma client"
-            npx prisma generate
+            # Swap in the new build; .env and anything else already in APP_DIR is left alone
+            cd "$APP_DIR"
+            rm -rf dist node_modules prisma
+            mv "$UPLOAD_DIR"/release/* "$APP_DIR"/
+            rm -rf "$UPLOAD_DIR"
             echo "::endgroup::"
 
             echo "::group::Run database migrations"
             npx prisma migrate deploy
             echo "::endgroup::"
 
-            echo "::group::Build application"
-            npm run build
-            echo "::endgroup::"
-
+            # Recreate the process so pm2 runs the compiled build, not an older tsx command
             echo "::group::Restart application"
-            pm2 restart coderoboai
+            pm2 delete coderoboai 2>/dev/null || true
+            pm2 start dist/index.js --name coderoboai
+            pm2 save
             echo "::endgroup::"
