@@ -6,7 +6,7 @@ import {
 } from "./parser.js";
 import { SOURCE_EXTS } from "../config/constant.js";
 import { indexChunks } from "./upsert.js";
-import { qdrant } from "../store/qdrant.js";
+import { ensurePayloadIndexes, qdrant } from "../store/qdrant.js";
 
 export type ChangedFileStatus = "added" | "modified" | "deleted" | "renamed";
 
@@ -32,6 +32,8 @@ async function removePath(
   const exists = await qdrant.collectionExists(collectionName);
   if (!exists.exists) return;
 
+  // Collections made before payload indexes existed lack the "path" index the filter needs
+  await ensurePayloadIndexes(collectionName);
   await qdrant.delete(collectionName, {
     wait: true,
     filter: { must: [{ key: "path", match: { value: filePath } }] },
