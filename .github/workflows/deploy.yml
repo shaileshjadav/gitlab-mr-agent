@@ -25,8 +25,18 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || '22' }}
           script: |
+            # A non-interactive SSH shell skips ~/.bashrc, so load nvm ourselves to get node, npm and pm2
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+
             # Stop at the first failing command, so a broken install or migration never reaches the restart
             set -e
+
+            if ! command -v npm >/dev/null; then
+              echo "::error::npm not found on PATH ($PATH). Run 'which npm' on the server and add its folder to PATH here."
+              exit 1
+            fi
+            echo "Using node $(node -v), npm $(npm -v)"
 
             echo "::group::Pull latest code"
             cd '/var/www/gitlab-mr-agent'
