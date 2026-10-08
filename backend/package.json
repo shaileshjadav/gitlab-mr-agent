@@ -24,6 +24,7 @@
     "openai": "^6.49.0",
     "parse-diff": "^0.12.0",
     "pg": "^8.23.0",
+    "prisma": "^7.10.0",
     "tree-sitter": "^0.25.1",
     "tree-sitter-css": "^0.23.2",
     "tree-sitter-go": "^0.25.0",
@@ -38,6 +39,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
+    "start:prod": "node dist/index.js",
     "parse": "tsx src/indexer/parser.ts",
     "index:code": "tsx src/indexer/code.ts",
     "index:code:reset": "tsx src/indexer/code.ts --reset",
@@ -53,7 +55,6 @@
     "@types/express": "^5.0.6",
     "@types/node": "^26.1.2",
     "@types/pg": "^8.23.1",
-    "prisma": "^7.10.0",
     "tslib": "^2.8.1",
     "tsx": "^4.23.1",
     "typescript": "^7.0.2"
