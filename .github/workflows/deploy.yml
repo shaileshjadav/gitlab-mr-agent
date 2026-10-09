@@ -12,7 +12,7 @@ concurrency:
 
 env:
   APP_DIR: /var/www/gitlab-mr-agent/backend
-  UPLOAD_DIR: /tmp/coderoboai-deploy
+  UPLOAD_DIR: /tmp/codeorin-deploy
 
 jobs:
   deploy:
@@ -98,7 +98,7 @@ jobs:
 
             # Recreate the process so pm2 runs the compiled build, not an older tsx command
             echo "::group::Restart application"
-            pm2 delete coderoboai 2>/dev/null || true
-            pm2 start dist/index.js --name coderoboai
+            pm2 delete codeorin 2>/dev/null || true
+            pm2 start dist/index.js --name codeorin
             pm2 save
             echo "::endgroup::"
