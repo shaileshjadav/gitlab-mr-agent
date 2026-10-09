@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import Parser from "tree-sitter";
@@ -11,7 +11,7 @@ import {
 } from "./codeParser.js";
 import { indexChunks, type Chunk, type IndexOptions } from "./upsert.js";
 import { pointId } from "./chunk.js";
-import { EXT_TO_PARSER, REPO_ROOT, SKIP_DIRS, SKIP_FILES, SOURCE_EXTS, SYMBOLS_PATH } from "../config/constant.js";
+import { EXT_TO_PARSER, REPO_ROOT, REPOS_DIR, SKIP_DIRS, SKIP_FILES, SOURCE_EXTS, SYMBOLS_PATH } from "../config/constant.js";
 
 /**
  * Whether a repo-relative posix path is first-party source worth indexing. Applies the same
@@ -473,13 +473,33 @@ export function toChunks(files: ParsedFile[]): Chunk[] {
   });
 }
 
-// `npm run parse` runs this file directly
+// `npm run parse [-- <repo>] [--reset]` runs this file directly. <repo> is a folder name under
+// repo/ (or any relative/absolute path); without it, REPO_ROOT is parsed. Chunks go to a Qdrant
+// collection named after the folder.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const files = await parseRepo();
+  const repoArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+  const root = repoArg ? path.resolve(REPOS_DIR, repoArg) : REPO_ROOT;
+
+  const isDir = await stat(root).then((s) => s.isDirectory(), () => false);
+  if (!isDir) {
+    const available = await readdir(REPOS_DIR, { withFileTypes: true }).catch(() => []);
+    const names = available.filter((d) => d.isDirectory()).map((d) => d.name);
+    throw new Error(
+      `repo not found: ${root}${names.length ? ` — available in repo/: ${names.join(", ")}` : ""}`,
+    );
+  }
+
+  // Matches the GitLab jobs, which name collections by project path slug (lowercase), so
+  // MR reviews of that project search what this run indexed
+  const collectionName = path.basename(root).toLowerCase();
+
+  console.log(`Parsing ${root} into collection "${collectionName}"`);
+  const files = await parseRepo(root);
 
   await mkdir(path.dirname(SYMBOLS_PATH), { recursive: true });
   await writeFile(SYMBOLS_PATH, JSON.stringify(files, null, 2), "utf8");
   await indexCodeSymbols(SYMBOLS_PATH, {
     reset: process.argv.includes("--reset"),
+    collectionName,
   });
 }

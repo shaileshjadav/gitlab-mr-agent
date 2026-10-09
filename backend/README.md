@@ -205,7 +205,7 @@ npm run index:code:reset
 | --- | --- |
 | `npm run build` | Compile TypeScript to JavaScript |
 | `npm run typecheck` | Type-check without emitting output |
-| `npm run parse` | Run the standalone tree-sitter parser |
+| `npm run parse [-- <repo>] [--reset]` | Parse a local checkout under `repo/` (default `popconssvc`; any path also works) into `.index/symbols.json` and index it into Qdrant |
 | `npm run db:migrate` | Create/apply migrations in development (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply committed migrations in production (`prisma migrate deploy`) |
 | `npm run db:generate` | Regenerate the Prisma client |

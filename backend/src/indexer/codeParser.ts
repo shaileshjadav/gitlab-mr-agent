@@ -5,7 +5,8 @@
  *
  *   npm install tree-sitter tree-sitter-python tree-sitter-javascript \
  *               tree-sitter-typescript tree-sitter-php tree-sitter-ruby \
- *               tree-sitter-go tree-sitter-css tree-sitter-java
+ *               tree-sitter-go tree-sitter-css tree-sitter-java \
+ *               tree-sitter-cpp tree-sitter-c
  *
  * If a language's package isn't installed, that language is simply
  * unavailable (see loadLanguage) rather than triggering a git clone.
@@ -28,7 +29,9 @@ export type FileExtension =
   | "php"
   | "rb"
   | "go"
-  | "java";
+  | "java"
+  | "cpp"
+  | "c";
 
 export type LanguageName =
   | "python"
@@ -39,7 +42,9 @@ export type LanguageName =
   | "php"
   | "ruby"
   | "go"
-  | "java";
+  | "java"
+  | "cpp"
+  | "c";
 
 export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
   py: "python",
@@ -52,6 +57,8 @@ export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
   rb: "ruby",
   go: "go",
   java: "java",
+  cpp: "cpp",
+  c: "c",
 };
 
 export interface PointOfInterest {
@@ -123,6 +130,12 @@ export class CodeParser {
       case "java":
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         return require("tree-sitter-java");
+      case "cpp":
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        return require("tree-sitter-cpp");
+      case "c":
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        return require("tree-sitter-c");
       default:
         throw new Error(`Unsupported language: ${language}`);
     }
@@ -233,6 +246,24 @@ export class CodeParser {
         method_declaration: "Method",
         constructor_declaration: "Constructor",
       },
+      cpp: {
+        preproc_include: "Include",
+        namespace_definition: "Namespace",
+        template_declaration: "Template",
+        class_specifier: "Class",
+        struct_specifier: "Struct",
+        union_specifier: "Union",
+        enum_specifier: "Enum",
+        function_definition: "Function",
+      },
+      c: {
+        preproc_include: "Include",
+        type_definition: "Type",
+        struct_specifier: "Struct",
+        union_specifier: "Union",
+        enum_specifier: "Enum",
+        function_definition: "Function",
+      },
     };
 
     if (fileExtension in nodeTypes) {
@@ -279,6 +310,12 @@ export class CodeParser {
         block_comment: "Comment",
         marker_annotation: "Annotation",
         annotation: "Annotation",
+      },
+      cpp: {
+        comment: "Comment",
+      },
+      c: {
+        comment: "Comment",
       },
     };
 
