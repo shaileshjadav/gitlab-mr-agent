@@ -56,7 +56,7 @@ const FEATURES: { icon: LucideIcon; title: string; description: string }[] = [
   {
     icon: CodeXmlIcon,
     title: "Polyglot by default",
-    description: "TypeScript, JavaScript, Python, Go, Java, PHP and Ruby, parsed into functions and classes.",
+    description: "TypeScript, JavaScript, Python, Go, Java, PHP, Ruby, C and C++, parsed into functions and classes.",
   },
 ]
 
