@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CodeRoboAI",
-  description: "AI merge request reviews for GitLab",
+  title: "CodeOrin · AI Code Review Agent for your code changes",
+  description:
+    "CodeOrin is an AI code review agent for your code changes. It reviews every GitLab merge request with your whole codebase in context, ranks bugs and security issues by severity, and writes the MR description.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

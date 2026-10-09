@@ -17,13 +17,28 @@ import { ReviewPreview } from "@/components/review-preview"
 import { getAccessToken } from "@/lib/session"
 
 export const metadata: Metadata = {
-  title: "CodeRoboAI · AI code review for your repository",
+  title: "CodeOrin · AI Code Review Agent for your code changes",
 }
 
-const STEPS = [
-  { icon: GitPullRequestIcon, label: "Connect a GitLab repo" },
-  { icon: ScanSearchIcon, label: "CodeRoboAI reads the whole codebase" },
-  { icon: MessageSquareCodeIcon, label: "Reviews land inline on every MR" },
+// `highlight` is appended to the title in the brand colour, like the emphasis in the hero heading
+const STEPS: { icon: LucideIcon; title: string; highlight?: string; description: string }[] = [
+  {
+    icon: GitPullRequestIcon,
+    title: "Connect a GitLab repo",
+    description: "Sign in with GitLab and choose the projects you want CodeOrin to review.",
+  },
+  {
+    icon: ScanSearchIcon,
+    title: "CodeOrin reads the whole codebase",
+    description: "Once your repo is connected, CodeOrin indexes it, so every review understands the full context.",
+  },
+  {
+    icon: MessageSquareCodeIcon,
+    title: "Reviews every code change",
+    highlight: "automatically",
+    description:
+      "On every code change, CodeOrin comments on the exact lines that need attention and generates the change description.",
+  },
 ]
 
 const FEATURES: { icon: LucideIcon; title: string; description: string }[] = [
@@ -89,9 +104,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <section className="flex w-full max-w-2xl flex-col items-center text-center">
           <Logo size="lg" />
 
-          <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">
-            <span aria-hidden className="size-1.5 rounded-full bg-brand" />
-            AI code review · Your Repository
+          {/* Smaller and tighter below sm so the longer tag stays on one line on phones */}
+          <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[0.65rem] tracking-wider text-muted-foreground uppercase sm:text-[0.7rem] sm:tracking-widest">
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />
+            AI Code Review Agent for your code changes
           </p>
 
           <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
@@ -115,17 +131,37 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
 
           <ReviewPreview className="mt-14 w-full" />
+        </section>
 
-          <ol className="mt-10 grid w-full gap-4 text-sm text-muted-foreground sm:grid-cols-3">
-            {STEPS.map(({ icon: Icon, label }, i) => (
-              <li key={label} className="flex items-center gap-3 text-left sm:flex-col sm:text-center">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand/15 text-primary">
-                  <Icon className="size-4" aria-hidden />
-                </span>
-                <span>
-                  <span className="sr-only">Step {i + 1}: </span>
-                  {label}
-                </span>
+        <section aria-labelledby="how-it-works-heading" className="mt-24 w-full">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">How it works</p>
+            <h2 id="how-it-works-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              From connect to review in three steps.
+            </h2>
+          </div>
+
+          <ol className="mt-10 grid gap-4 sm:grid-cols-3">
+            {STEPS.map(({ icon: Icon, title, highlight, description }, i) => (
+              <li key={title} className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center justify-between">
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-primary">
+                    <Icon className="size-4.5" aria-hidden />
+                  </span>
+                  <span className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">
+                    Step {i + 1}
+                  </span>
+                </div>
+                <h3 className="mt-4 font-medium">
+                  {title}
+                  {highlight && (
+                    <>
+                      {" "}
+                      <em className="font-medium text-primary">{highlight}</em>
+                    </>
+                  )}
+                </h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
               </li>
             ))}
           </ol>
@@ -135,11 +171,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <div className="mx-auto max-w-xl text-center">
             <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">Features</p>
             <h2 id="features-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-              A careful reviewer on every merge request.
+              A careful reviewer on every code change.
             </h2>
-            <p className="mt-3 text-muted-foreground text-balance">
-              CodeRoboAI reads your code the way your best reviewer does, then leaves the comments they would.
-            </p>
           </div>
 
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
