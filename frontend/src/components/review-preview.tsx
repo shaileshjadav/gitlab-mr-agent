@@ -39,12 +39,12 @@ const lineStyles: Record<DiffLine["kind"], string> = {
 
 const signs: Record<DiffLine["kind"], string> = { context: " ", add: "+", del: "-" }
 
-// Decorative illustration for the login page: what a CodeRoboAI review looks like on a merge request.
+// Decorative illustration for the login page: what a CodeOrin review looks like on a merge request.
 // `dark` switches this subtree to the ink palette, so it reads as a code window on the cream page.
 export function ReviewPreview({ className }: { className?: string }) {
   return (
     <figure
-      aria-label="Example: CodeRoboAI flags a possible null dereference in a merge request diff"
+      aria-label="Example: CodeOrin flags a possible null dereference in a merge request diff"
       className={cn(
         "dark overflow-hidden rounded-xl border border-border bg-card text-left text-foreground shadow-2xl shadow-[#11141c]/25",
         className,
@@ -102,7 +102,7 @@ export function ReviewPreview({ className }: { className?: string }) {
           <span className="flex size-5 items-center justify-center rounded bg-brand text-brand-foreground">
             <ScanEyeIcon className="size-3" aria-hidden />
           </span>
-          <span className="font-medium">CodeRoboAI</span>
+          <span className="font-medium">CodeOrin</span>
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-medium text-amber-400">
             <TriangleAlertIcon className="size-3" aria-hidden />
             Bug · high

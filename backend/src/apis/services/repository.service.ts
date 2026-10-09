@@ -26,7 +26,7 @@ export type ConnectFailure = {
   error: GitLabHookError;
 };
 
-// The GitLab user (GITLAB_BOT_USERNAME) whose token (`gitlab_token`) the review jobs run as. Required.
+// The GitLab user (GITLAB_BOT_USERNAME) whose token (`GITLAB_BOT_TOKEN`) the review jobs run as. Required.
 async function resolveBotUserId(token: string): Promise<number | "not_found"> {
   const username = process.env.GITLAB_BOT_USERNAME?.trim();
 

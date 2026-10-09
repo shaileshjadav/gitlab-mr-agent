@@ -35,12 +35,15 @@ export const CHUNK_OVERLAP = 200;
 // Chunks embedded and upserted to Qdrant per request.
 export const BATCH_SIZE = 16;
 
-export const REPO_ROOT = path.resolve(process.cwd(), "repo/popconssvc");
+// Local checkouts for `npm run parse -- <name>`; <name> resolves against this folder
+export const REPOS_DIR = path.resolve(process.cwd(), "repo");
+export const REPO_ROOT = path.join(REPOS_DIR, "popconssvc");
 export const SYMBOLS_PATH = path.resolve(process.cwd(), ".index/symbols.json");
 
 /**
  * Dotted file extension -> the undotted extension CodeParser knows. Variants share a grammar:
- * .mjs/.cjs are ES/CommonJS JavaScript, .mts/.cts the same for TypeScript.
+ * .mjs/.cjs are ES/CommonJS JavaScript, .mts/.cts the same for TypeScript. Headers (.h) go to
+ * the C++ grammar: it parses nearly all C, while C++ headers fail under the C grammar.
  */
 export const EXT_TO_PARSER: Record<string, FileExtension> = {
   ".js": "js",
@@ -57,6 +60,14 @@ export const EXT_TO_PARSER: Record<string, FileExtension> = {
   ".go": "go",
   ".css": "css",
   ".java": "java",
+  ".cpp": "cpp",
+  ".cc": "cpp",
+  ".cxx": "cpp",
+  ".hpp": "cpp",
+  ".hh": "cpp",
+  ".hxx": "cpp",
+  ".h": "cpp",
+  ".c": "c",
 };
 
 export const SOURCE_EXTS = new Set(Object.keys(EXT_TO_PARSER));

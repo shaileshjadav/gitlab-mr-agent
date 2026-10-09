@@ -150,7 +150,7 @@ Tables:
 Saving a selection also sets up a GitLab project webhook on each newly connected repository, with **merge request events** and **push events** enabled, pointing at `WEBHOOK_BASE_URL/api/webhooks/gitlab`.
 
 - **Permissions:** creating a hook needs the OAuth `api` scope and the **Maintainer or Owner** role on the project. Only such projects are listed, but if GitLab still refuses (e.g. the role changed since the list loaded, or the token lacks `api`) the repo comes back in `failures` with a reason and stays unconnected.
-- **Review bot:** `GITLAB_BOT_USERNAME` (required) names the GitLab user behind `gitlab_token`. Every save also makes that user a **Developer** on each selected repo (inherited group membership counts; a lower direct role is raised). Developer is the lowest role that can comment on and edit merge requests, and adding it needs the same `api` scope and Maintainer role as the hook. A newly selected repo where this fails is reported in `failures`; an already-connected repo stays connected and the failure is only logged.
+- **Review bot:** `GITLAB_BOT_USERNAME` (required) names the GitLab user behind `GITLAB_BOT_TOKEN`. Every save also makes that user a **Developer** on each selected repo (inherited group membership counts; a lower direct role is raised). Developer is the lowest role that can comment on and edit merge requests, and adding it needs the same `api` scope and Maintainer role as the hook. A newly selected repo where this fails is reported in `failures`; an already-connected repo stays connected and the failure is only logged.
 - **One hook per repository**, shared by every user who connects it: created by the first user, and deleted (with the disconnecting user's token) when the last user disconnects the repo. `repositories.webhook_id` records it.
 - **Secrets:** every hook gets its own random secret token. Only its SHA-256 (`webhook_secret_hash`) is stored; incoming requests are rejected with `401` unless `X-Gitlab-Token` matches the hash for the payload's project.
 - **Events → Inngest:** a merge request that is opened, reopened, or updated with new commits (`action: update` + `oldrev`) sends `gitlab/mergeRequest.review`, which triggers the existing review function. Other MR actions (close, approve, label changes…) are ignored. Push events are forwarded as `gitlab/push.received` (no function consumes it yet).
@@ -205,7 +205,7 @@ npm run index:code:reset
 | --- | --- |
 | `npm run build` | Compile TypeScript to JavaScript |
 | `npm run typecheck` | Type-check without emitting output |
-| `npm run parse` | Run the standalone tree-sitter parser |
+| `npm run parse [-- <repo>] [--reset]` | Parse a local checkout under `repo/` (default `popconssvc`; any path also works) into `.index/symbols.json` and index it into Qdrant |
 | `npm run db:migrate` | Create/apply migrations in development (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply committed migrations in production (`prisma migrate deploy`) |
 | `npm run db:generate` | Regenerate the Prisma client |

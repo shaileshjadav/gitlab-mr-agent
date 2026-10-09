@@ -50,7 +50,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* CodeRoboAI palette: cream #fdfbec, ink #11141c, sage #588a7e.
+/* CodeOrin palette: cream #fdfbec, ink #11141c, sage #588a7e.
    --brand is the sage itself, for fills and graphics (logo tile, icons, highlights). Text on it would be under 4.5:1,
    so buttons and green text use --primary, a deeper sage in light mode and a lighter one on ink. */
 :root {
