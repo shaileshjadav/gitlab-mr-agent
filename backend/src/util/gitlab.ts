@@ -104,7 +104,7 @@ async function hookError(res: Response): Promise<GitLabHookError> {
   return "failed";
 }
 
-// Adds a project webhook for merge request and push events. Needs the `api` scope and Maintainer role.
+// Adds a project webhook for merge request events only. Needs the `api` scope and Maintainer role.
 export async function createGitLabProjectHook(
   token: string,
   projectId: string,
@@ -124,7 +124,8 @@ export async function createGitLabProjectHook(
         url: hook.url,
         token: hook.secretToken,
         merge_requests_events: true,
-        push_events: true,
+        // GitLab enables push events when this is omitted; new commits on an MR arrive as an MR "update" anyway.
+        push_events: false,
         enable_ssl_verification: true,
       }),
     },

@@ -129,7 +129,7 @@ All endpoints take `Authorization: Bearer <GitLab OAuth access token>`. The back
 | `GET` | `/api/repositories/available` | GitLab token + registered user | GitLab projects the user **could** connect, fetched live (not stored), each with a `connected` flag. |
 | `PUT` | `/api/repositories` | GitLab token + registered user | Body `{ "providerRepoIds": ["123", ...] }`. Sets the connected repositories to this selection, adding a webhook and the review bot to each (see [Webhooks](#webhooks)). Returns `{ repositories, failures }`; repos whose webhook or bot membership couldn't be set up are in `failures` and not connected. `403` with `unknownIds` if any id isn't one of the user's GitLab projects; `503` if `WEBHOOK_BASE_URL` is unset or `GITLAB_BOT_USERNAME` doesn't match a GitLab user; `500` if `GITLAB_BOT_USERNAME` is unset. |
 | `POST` | `/api/waitlist` | None (public) | Body `{ "email": "...", "plan": "free" \| "pro" \| "custom" }`. Adds the email to that plan's waitlist (`waitlist_entries`; billing isn't built yet). `204` on success, including when the email already joined that plan; `400` for an invalid email or plan. |
-| `POST` | `/api/webhooks/gitlab` | Per-repo webhook secret (`X-Gitlab-Token`) | Receives GitLab merge request and push events. Called by GitLab, not users. |
+| `POST` | `/api/webhooks/gitlab` | Per-repo webhook secret (`X-Gitlab-Token`) | Receives GitLab merge request events. Called by GitLab, not users. |
 
 Routes behind "registered user" also run `requireUser`, which returns `403` if the user has never signed in.
 
@@ -147,13 +147,13 @@ Tables:
 
 ### Webhooks
 
-Saving a selection also sets up a GitLab project webhook on each newly connected repository, with **merge request events** and **push events** enabled, pointing at `WEBHOOK_BASE_URL/api/webhooks/gitlab`.
+Saving a selection also sets up a GitLab project webhook on each newly connected repository, with only **merge request events** enabled (push events are explicitly turned off; new commits on an MR arrive as an MR `update`), pointing at `WEBHOOK_BASE_URL/api/webhooks/gitlab`.
 
 - **Permissions:** creating a hook needs the OAuth `api` scope and the **Maintainer or Owner** role on the project. Only such projects are listed, but if GitLab still refuses (e.g. the role changed since the list loaded, or the token lacks `api`) the repo comes back in `failures` with a reason and stays unconnected.
 - **Review bot:** `GITLAB_BOT_USERNAME` (required) names the GitLab user behind `GITLAB_BOT_TOKEN`. Every save also makes that user a **Developer** on each selected repo (inherited group membership counts; a lower direct role is raised). Developer is the lowest role that can comment on and edit merge requests, and adding it needs the same `api` scope and Maintainer role as the hook. A newly selected repo where this fails is reported in `failures`; an already-connected repo stays connected and the failure is only logged.
 - **One hook per repository**, shared by every user who connects it: created by the first user, and deleted (with the disconnecting user's token) when the last user disconnects the repo. `repositories.webhook_id` records it.
 - **Secrets:** every hook gets its own random secret token. Only its SHA-256 (`webhook_secret_hash`) is stored; incoming requests are rejected with `401` unless `X-Gitlab-Token` matches the hash for the payload's project.
-- **Events → Inngest:** a merge request that is opened, reopened, or updated with new commits (`action: update` + `oldrev`) sends `gitlab/mergeRequest.review`, which triggers the existing review function. Other MR actions (close, approve, label changes…) are ignored. Push events are forwarded as `gitlab/push.received` (no function consumes it yet).
+- **Events → Inngest:** a merge request that is opened or reopened sends `gitlab/mergeRequest.review`, which triggers the existing review function. An MR updated with new commits (`action: update` + `oldrev`) sends `gitlab/mergeRequest.update` with the old and new head (`oldrev`, `last_commit.id`), which `gitlab-mr-update` handles: every unresolved diff thread on a file the new commits changed is checked by the thread-resolver agent, then resolved if the new code addresses it or replied to with what is still missing. The pushed changes to files with no open thread (new files included) are then reviewed by the review agent and its findings posted on the MR. Other MR actions (close, approve, label changes…) are ignored, as are push events from hooks created before push events were turned off.
 
 **Local development:** gitlab.com can't reach `localhost`, so expose the backend with a tunnel and set its HTTPS URL:
 

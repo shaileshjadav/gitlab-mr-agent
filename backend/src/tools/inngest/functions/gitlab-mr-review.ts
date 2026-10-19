@@ -388,6 +388,18 @@ export const gitlabMRReview = inngest.createFunction(
         },
       );
 
+      // Trigger a mr-indexing event to index the MR changes after the review is completed
+      await step.sendEvent("gitlab-mr-indexing", {
+        name: "gitlab/mergeRequest.indexing",
+        data: {
+          event_type: "merge_request",
+          object_attributes: {
+            id,
+            project_id: projectId,
+          },
+        },
+      });
+
       return postMrReviews;
     }
   },
