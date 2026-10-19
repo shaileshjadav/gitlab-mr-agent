@@ -9,8 +9,7 @@ import { editorAgent, MRDescription } from "../../../agents/editor/agent.js";
 import parseDiff from "parse-diff";
 import { buildDiffQuery } from "../../../diff/hunks.js";
 import { retrieveContext } from "../../../agents/review/context.js";
-import { reviewPrompt } from "../../../agents/review/prompt.js";
-import { findRepositoryByProviderId } from "../../../apis/models/repository.model.js";
+import { reviewPrompt } from "../../../agents/review/prompt.js";import { findRepositoryByProviderId } from "../../../apis/models/repository.model.js";
 import {
   completeMergeRequestReview,
   countMergeRequestsThisMonth,
@@ -94,18 +93,18 @@ export const gitlabMRReview = inngest.createFunction(
         };
       }
 
-      const limitReached = await step.run(
-        "Check Monthly Review Limit",
-        async () =>
-          (await countMergeRequestsThisMonth("gitlab", String(projectId))) >=
-          MAX_REVIEWS_PER_MONTH,
-      );
+      // const limitReached = await step.run(
+      //   "Check Monthly Review Limit",
+      //   async () =>
+      //     (await countMergeRequestsThisMonth("gitlab", String(projectId))) >=
+      //     MAX_REVIEWS_PER_MONTH,
+      // );
 
-      if (limitReached) {
-        const message = `Monthly review limit of ${MAX_REVIEWS_PER_MONTH} merge requests reached for project ${projectId}; skipped MR !${mrDetails.number}.`;
-        console.warn(message);
-        return { message, skipped: true };
-      }
+      // if (limitReached) {
+      //   const message = `Monthly review limit of ${MAX_REVIEWS_PER_MONTH} merge requests reached for project ${projectId}; skipped MR !${mrDetails.number}.`;
+      //   console.warn(message);
+      //   return { message, skipped: true };
+      // }
 
       // Null when the project isn't a connected repository (e.g. a manually sent event); nothing is stored then.
       const mergeRequestId = await step.run("Save Merge Request", async () => {
@@ -341,9 +340,12 @@ export const gitlabMRReview = inngest.createFunction(
 
           for (const issue of mrReviews.issues) {
             const heading = `**${issue.category}** (${issue.severity} severity)`;
-            const body = issue.suggestion
+            let body = issue.suggestion
               ? `${heading}\n\n${issue.description}\n\n**Suggestion:** ${issue.suggestion}`
               : `${heading}\n\n${issue.description}`;
+            if (issue.codeSnippet) {
+              body += `\n\n\`\`\`suggestion:-0+0\n${issue.codeSnippet}\n\`\`\``;
+            }
 
             try {
               if (issue.fileName && issue.lineNumber && diffRefs) {

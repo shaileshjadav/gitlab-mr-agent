@@ -12,8 +12,7 @@ import {
   reviewAgent,
 } from "../../../agents/review/agent.js";
 import { retrieveContext } from "../../../agents/review/context.js";
-import { reviewPrompt } from "../../../agents/review/prompt.js";
-import { buildDiffQuery, isGenerated } from "../../../diff/hunks.js";
+import { reviewPrompt } from "../../../agents/review/prompt.js";import { buildDiffQuery, isGenerated } from "../../../diff/hunks.js";
 
 // Keeps one file's content (sent to the model and stored as step output) to a sane size.
 const MAX_FILE_CHARS = 30000;
@@ -246,9 +245,12 @@ export const gitlabMRUpdate = inngest.createFunction(
 
       for (const issue of mrReviews.issues) {
         const heading = `**${issue.category}** (${issue.severity} severity)`;
-        const body = issue.suggestion
+        let body = issue.suggestion
           ? `${heading}\n\n${issue.description}\n\n**Suggestion:** ${issue.suggestion}`
           : `${heading}\n\n${issue.description}`;
+        if (issue.codeSnippet) {
+          body += `\n\n\`\`\`suggestion:-0+0\n${issue.codeSnippet}\n\`\`\``;
+        }
 
         try {
           const change = issue.fileName ? changeFor(issue.fileName) : undefined;
