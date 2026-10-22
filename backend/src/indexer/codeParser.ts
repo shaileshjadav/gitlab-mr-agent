@@ -10,10 +10,14 @@
  *
  * If a language's package isn't installed, that language is simply
  * unavailable (see loadLanguage) rather than triggering a git clone.
+ *
+ * SQL has no grammar package: the npm ones need Python and a C toolchain to build, so it uses
+ * the bundled sqlParser.ts, which emits a tree-sitter-style tree.
  */
 
 import { createRequire } from "node:module";
-import Parser, { SyntaxNode } from "tree-sitter";
+import Parser from "tree-sitter";
+import { parse as parseSql } from "./sqlParser.js";
 
 // This project runs as ESM ("type": "module" in package.json), where `require` doesn't
 // exist as a global — but the tree-sitter grammar packages are CJS, so still need it.
@@ -31,7 +35,8 @@ export type FileExtension =
   | "go"
   | "java"
   | "cpp"
-  | "c";
+  | "c"
+  | "sql";
 
 export type LanguageName =
   | "python"
@@ -44,7 +49,8 @@ export type LanguageName =
   | "go"
   | "java"
   | "cpp"
-  | "c";
+  | "c"
+  | "sql";
 
 export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
   py: "python",
@@ -59,10 +65,21 @@ export const LANGUAGE_EXTENSION_MAP: Record<FileExtension, LanguageName> = {
   java: "java",
   cpp: "cpp",
   c: "c",
+  sql: "sql",
 };
 
+/** The part of a syntax node CodeParser reads; tree-sitter nodes and sqlParser.ts nodes both fit it */
+export interface ParseNode {
+  type: string;
+  children: ParseNode[];
+  startIndex: number;
+  endIndex: number;
+  startPosition: { row: number; column: number };
+  endPosition: { row: number; column: number };
+}
+
 export interface PointOfInterest {
-  node: SyntaxNode;
+  node: ParseNode;
   label: string;
 }
 
@@ -88,6 +105,8 @@ export class CodeParser {
   /** Lazily requires each grammar package. No cloning, no compiling. */
   private loadLanguages(): void {
     for (const language of new Set(this.languageNames)) {
+      // Parsed by sqlParser.ts in parseCode, no grammar to load
+      if (language === "sql") continue;
       try {
         this.languages.set(language, CodeParser.requireLanguage(language));
         console.info(`Loaded parser for ${language}`);
@@ -141,12 +160,14 @@ export class CodeParser {
     }
   }
 
-  parseCode(code: string, fileExtension: FileExtension): SyntaxNode | null {
+  parseCode(code: string, fileExtension: FileExtension): ParseNode | null {
     const languageName = LANGUAGE_EXTENSION_MAP[fileExtension];
     if (!languageName) {
       console.error(`Unsupported file type: ${fileExtension}`);
       return null;
     }
+
+    if (languageName === "sql") return parseSql(code).rootNode;
 
     const language = this.languages.get(languageName);
     if (!language) {
@@ -161,7 +182,7 @@ export class CodeParser {
   }
 
   extractPointsOfInterest(
-    node: SyntaxNode,
+    node: ParseNode,
     fileExtension: FileExtension,
   ): PointOfInterest[] {
     const nodeTypesOfInterest =
@@ -264,6 +285,12 @@ export class CodeParser {
         enum_specifier: "Enum",
         function_definition: "Function",
       },
+      // Statements sqlParser.ts can't parse (CREATE INDEX, functions, ...) come back as ERROR
+      // nodes spanning the statement, so they still get indexed
+      sql: {
+        statement: "Statement",
+        ERROR: "Statement",
+      },
     };
 
     if (fileExtension in nodeTypes) {
@@ -317,6 +344,8 @@ export class CodeParser {
       c: {
         comment: "Comment",
       },
+      // sqlParser.ts drops comments while tokenizing, so its tree has no comment nodes
+      sql: {},
     };
 
     if (fileExtension in nodeTypes) {
@@ -330,7 +359,7 @@ export class CodeParser {
   }
 
   extractComments(
-    node: SyntaxNode,
+    node: ParseNode,
     fileExtension: FileExtension,
   ): PointOfInterest[] {
     const nodeTypesOfInterest = CodeParser.getNodesForComments(fileExtension);
@@ -405,7 +434,7 @@ export class CodeParser {
   }
 
   mapLineToNodeType(
-    node: SyntaxNode,
+    node: ParseNode,
     lineToNodeType: Map<number, string[]> = new Map(),
   ): Map<number, string[]> {
     const startLine = node.startPosition.row + 1; // 1-indexed, matching the original
