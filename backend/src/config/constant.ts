@@ -68,6 +68,7 @@ export const EXT_TO_PARSER: Record<string, FileExtension> = {
   ".hxx": "cpp",
   ".h": "cpp",
   ".c": "c",
+  ".sql": "sql",
 };
 
 export const SOURCE_EXTS = new Set(Object.keys(EXT_TO_PARSER));

@@ -8,25 +8,18 @@ const mergeRequestEventSchema = z.object({
   project: z.object({ id: z.number() }),
   object_attributes: z.object({
     iid: z.number(),
+    title: z.string().optional(),
     action: z.string().optional(),
-    // Present on "update" only when new commits were pushed to the MR's source branch.
+    // Present on "update" only when new commits were pushed to the MR's source branch: the previous MR head.
     oldrev: z.string().optional(),
+    // The MR head after the update.
+    last_commit: z.object({ id: z.string() }).optional(),
   }),
 });
 
-const pushEventSchema = z.object({
-  object_kind: z.literal("push"),
-  project_id: z.number(),
-  ref: z.string(),
-  before: z.string(),
-  after: z.string(),
-  checkout_sha: z.string().nullish(),
-  total_commits_count: z.number().optional(),
-});
-
-// MR actions that mean there is new code to review.
-function needsReview(action: string | undefined, oldrev: string | undefined) {
-  return action === "open" || action === "reopen" || (action === "update" && !!oldrev);
+// MR actions that get a full review. New commits on an open MR get their open threads checked instead.
+function needsReview(action: string | undefined) {
+  return action === "open" || action === "reopen";
 }
 
 // The GitLab project id a webhook payload belongs to (MR events nest it, push events don't).
@@ -37,12 +30,15 @@ export function gitlabPayloadProjectId(payload: unknown) {
 }
 
 // Turns a verified GitLab webhook payload into Inngest events. Returns what was done, for the response/logs.
+// Push events are ignored: a push to an MR's branch also arrives as an MR "update" with oldrev, handled here.
 export async function dispatchGitLabEvent(payload: unknown) {
+  console.log("Dispatching GitLab event:", payload);
   const mergeRequest = mergeRequestEventSchema.safeParse(payload);
-  if (mergeRequest.success) {
-    const { project, object_attributes: mr } = mergeRequest.data;
-    if (!needsReview(mr.action, mr.oldrev)) return `ignored merge_request ${mr.action ?? "event"}`;
+  if (!mergeRequest.success) return "ignored unsupported event";
 
+  const { project, object_attributes: mr } = mergeRequest.data;
+
+  if (needsReview(mr.action)) {
     // Matches the payload gitlab-mr-review expects: object_attributes.id is the MR *iid*.
     await inngest.send({
       name: "gitlab/mergeRequest.review",
@@ -54,11 +50,19 @@ export async function dispatchGitLabEvent(payload: unknown) {
     return `queued review for !${mr.iid}`;
   }
 
-  const push = pushEventSchema.safeParse(payload);
-  if (push.success) {
-    await inngest.send({ name: "gitlab/push.received", data: push.data });
-    return `queued push to ${push.data.ref}`;
+  if (mr.action === "update" && mr.oldrev && mr.last_commit) {
+    await inngest.send({
+      name: "gitlab/mergeRequest.update",
+      data: {
+        project_id: String(project.id),
+        iid: mr.iid,
+        title: mr.title,
+        oldrev: mr.oldrev,
+        newrev: mr.last_commit.id,
+      },
+    });
+    return `queued thread check for !${mr.iid}`;
   }
 
-  return "ignored unsupported event";
+  return `ignored merge_request ${mr.action ?? "event"}`;
 }

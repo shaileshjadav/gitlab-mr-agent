@@ -9,8 +9,7 @@ import { editorAgent, MRDescription } from "../../../agents/editor/agent.js";
 import parseDiff from "parse-diff";
 import { buildDiffQuery } from "../../../diff/hunks.js";
 import { retrieveContext } from "../../../agents/review/context.js";
-import { reviewPrompt } from "../../../agents/review/prompt.js";
-import { findRepositoryByProviderId } from "../../../apis/models/repository.model.js";
+import { reviewPrompt } from "../../../agents/review/prompt.js";import { findRepositoryByProviderId } from "../../../apis/models/repository.model.js";
 import {
   completeMergeRequestReview,
   countMergeRequestsThisMonth,
@@ -341,9 +340,12 @@ export const gitlabMRReview = inngest.createFunction(
 
           for (const issue of mrReviews.issues) {
             const heading = `**${issue.category}** (${issue.severity} severity)`;
-            const body = issue.suggestion
+            let body = issue.suggestion
               ? `${heading}\n\n${issue.description}\n\n**Suggestion:** ${issue.suggestion}`
               : `${heading}\n\n${issue.description}`;
+            if (issue.codeSnippet) {
+              body += `\n\n\`\`\`suggestion:-0+0\n${issue.codeSnippet}\n\`\`\``;
+            }
 
             try {
               if (issue.fileName && issue.lineNumber && diffRefs) {
@@ -387,6 +389,18 @@ export const gitlabMRReview = inngest.createFunction(
           return results;
         },
       );
+
+      // Trigger a mr-indexing event to index the MR changes after the review is completed
+      await step.sendEvent("gitlab-mr-indexing", {
+        name: "gitlab/mergeRequest.indexing",
+        data: {
+          event_type: "merge_request",
+          object_attributes: {
+            id,
+            project_id: projectId,
+          },
+        },
+      });
 
       return postMrReviews;
     }

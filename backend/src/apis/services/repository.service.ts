@@ -103,7 +103,16 @@ export async function connectGitLabRepositories(
     };
   }
 
+  // TODO: Remove quadrant collection for same repo
+  // A user can have only one connected project: adding a new one is refused while another is connected.
   const previous = await listUserRepositories(userId);
+  const previousIds = new Set(previous.map((repo) => repo.providerRepoId));
+  const added = [...selected].filter((id) => !previousIds.has(id));
+  if (added.length > 0 && previous.length > 0)
+    return { ok: false as const, error: "already_connected" as const };
+  if (selected.size > 1)
+    return { ok: false as const, error: "too_many_repositories" as const };
+
   const rows = await upsertRepositories(
     "gitlab",
     allowed.map(toRepositoryInput),

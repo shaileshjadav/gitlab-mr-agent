@@ -26,10 +26,13 @@ export async function saveConnectedRepositoriesAction(
   } catch (error) {
     // Already logged by the api interceptor.
     // Server-side problems (e.g. missing config) aren't the user's to fix, so their details stay in the logs.
+    // The one-project limit (409) comes with a message meant for the user.
     const message =
       error instanceof ApiError && (error.status ?? 0) >= 500
         ? "Something went wrong. Please try again later."
-        : "Couldn't save your selection. Please try again.";
+        : error instanceof ApiError && error.status === 409
+          ? error.message
+          : "Couldn't save your selection. Please try again.";
     return { ok: false, message };
   }
 }

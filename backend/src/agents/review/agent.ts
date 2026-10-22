@@ -45,7 +45,8 @@ const CodeIssuesOutputSchema = z.object({
           "The new-file line number (from the diff hunk headers) this issue applies to. Null if not tied to a specific line.",
         ),
       description: z.string(),
-      suggestion: z.string().optional(),
+      suggestion: z.string().optional().describe("Generate code suggestions or text if possible, otherwise leave blank."),
+      codeSnippet: z.string().optional().describe("The corrected code that can be applied, with its indentation (it may span several lines). It is offered as a one-click GitLab suggestion, so give only the fixed code, never the problem. Leave blank if the fix isn't a direct replacement of that line."),
     }),
   ),
 });
