@@ -93,18 +93,18 @@ export const gitlabMRReview = inngest.createFunction(
         };
       }
 
-      // const limitReached = await step.run(
-      //   "Check Monthly Review Limit",
-      //   async () =>
-      //     (await countMergeRequestsThisMonth("gitlab", String(projectId))) >=
-      //     MAX_REVIEWS_PER_MONTH,
-      // );
+      const limitReached = await step.run(
+        "Check Monthly Review Limit",
+        async () =>
+          (await countMergeRequestsThisMonth("gitlab", String(projectId))) >=
+          MAX_REVIEWS_PER_MONTH,
+      );
 
-      // if (limitReached) {
-      //   const message = `Monthly review limit of ${MAX_REVIEWS_PER_MONTH} merge requests reached for project ${projectId}; skipped MR !${mrDetails.number}.`;
-      //   console.warn(message);
-      //   return { message, skipped: true };
-      // }
+      if (limitReached) {
+        const message = `Monthly review limit of ${MAX_REVIEWS_PER_MONTH} merge requests reached for project ${projectId}; skipped MR !${mrDetails.number}.`;
+        console.warn(message);
+        return { message, skipped: true };
+      }
 
       // Null when the project isn't a connected repository (e.g. a manually sent event); nothing is stored then.
       const mergeRequestId = await step.run("Save Merge Request", async () => {
