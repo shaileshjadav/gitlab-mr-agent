@@ -45,6 +45,16 @@ export async function connectRepositories(req: Request, res: Response<unknown, A
     res.status(503).json({ error: "GITLAB_BOT_USERNAME doesn't match a GitLab user" });
     return;
   }
+  if (!result.ok && result.error === "already_connected") {
+    res.status(409).json({
+      error: "You already have one project connected. Disconnect it before connecting another.",
+    });
+    return;
+  }
+  if (!result.ok && result.error === "too_many_repositories") {
+    res.status(409).json({ error: "You can connect only one project." });
+    return;
+  }
   if (!result.ok) {
     res.status(403).json({ error: "some repositories are not accessible", unknownIds: result.unknownIds });
     return;
