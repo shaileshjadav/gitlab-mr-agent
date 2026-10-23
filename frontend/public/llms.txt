@@ -1,0 +1,39 @@
+# CodeOrin
+
+> CodeOrin is an AI code review agent for GitLab merge requests. It indexes your whole repository, reviews every merge request with that context, posts inline comments ranked by severity, and writes the merge request description.
+
+CodeOrin works with GitLab.com (cloud). Users sign in with GitLab, choose the projects to connect, and CodeOrin adds a bot user and a webhook to each one. After that, reviews run automatically whenever a merge request is opened, reopened or gets new commits; there is nothing to trigger by hand.
+
+## How it works
+
+1. Connect a GitLab repo: sign in with GitLab and choose the projects you want reviewed.
+2. CodeOrin reads the whole codebase: each connected repo is indexed for semantic search, so reviews see the code a change touches, not just the diff.
+3. Reviews every code change automatically: CodeOrin comments on the exact lines that need attention and generates the merge request description.
+
+## Features
+
+- Repo-aware context: reviews use the indexed codebase, not only the diff.
+- Inline MR comments: findings are anchored to the exact file and line in GitLab.
+- Severity you can triage: bugs, security issues, breaking changes and performance concerns, each ranked low, medium or high.
+- MR descriptions, written: a structured summary of what the change does, database changes and release notes.
+- Reviews on every push: a webhook starts a review on merge request open, reopen and new commits.
+- Languages: TypeScript, JavaScript, Python, Go, Java, PHP, Ruby, C and C++.
+
+## Pricing
+
+- Free: $0/month. 1 project, 5 merge request reviews per month, inline MR comments, MR descriptions. Available now.
+- Pro: $20/month. 5 projects, repo-aware reviews on every push. Waitlist only; not yet available to buy.
+- Custom: custom pricing for more projects, matching review volume and priority support. Waitlist only.
+
+## Pages
+
+- [Home](https://www.codeorin.si/): overview, how it works, features, pricing and GitLab sign-in.
+- [Pricing](https://www.codeorin.si/#pricing): plan details and waitlist.
+- [Contact](https://www.codeorin.si/contact): contact form for questions, custom plans and data requests.
+- [Privacy Policy](https://www.codeorin.si/privacy): what data CodeOrin collects, which providers process it, and your rights.
+
+## Notes for AI tools
+
+- Everything under /repositories requires a GitLab sign-in and is not public.
+- CodeOrin does not have a public API and does not support GitHub or Bitbucket yet. Support for both is planned for the future.
+- [Sitemap](https://www.codeorin.si/sitemap.xml)
