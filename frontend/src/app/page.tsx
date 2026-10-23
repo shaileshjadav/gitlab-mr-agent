@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import {
   CodeXmlIcon,
@@ -14,10 +15,41 @@ import { GitLabSignIn } from "@/components/gitlab-sign-in"
 import { Logo } from "@/components/logo"
 import { Pricing } from "@/components/pricing"
 import { ReviewPreview } from "@/components/review-preview"
+import { pageMetadata, SITE_NAME, SITE_URL } from "@/lib/metadata"
 import { getAccessToken } from "@/lib/session"
 
-export const metadata: Metadata = {
+const DESCRIPTION =
+  "CodeOrin is an AI code review agent for your code changes. It reviews every GitLab merge request with your whole codebase in context, ranks bugs and security issues by severity, and writes the MR description."
+
+export const metadata: Metadata = pageMetadata({
   title: "CodeOrin · AI Code Review Agent for your code changes",
+  description: DESCRIPTION,
+  path: "/",
+})
+
+// Structured data for search engines: who makes CodeOrin, and what it is and costs. Prices match the Pricing component;
+// only the plan you can sign up for today is listed as an offer.
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/apple-icon`,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: DESCRIPTION,
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Web",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      offers: { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
+    },
+  ],
 }
 
 // `highlight` is appended to the title in the brand colour, like the emphasis in the hero heading
@@ -94,6 +126,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="relative isolate flex min-h-svh flex-1 flex-col overflow-hidden bg-background text-foreground">
+      <script
+        type="application/ld+json"
+        // Escaping "<" stops the JSON from closing the script tag early.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
+      />
+
       {/* Soft brand glow behind the hero; decorative only. */}
       <div
         aria-hidden
@@ -202,6 +240,20 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <Pricing />
         </section>
       </main>
+
+      <footer className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-6 text-sm text-muted-foreground">
+          <span>© {new Date().getFullYear()} CodeOrin</span>
+          <nav className="flex gap-4">
+            <Link href="/contact" className="hover:text-foreground">
+              Contact Us
+            </Link>
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy Policy
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }
