@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import {
   CodeXmlIcon,
@@ -202,6 +203,20 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <Pricing />
         </section>
       </main>
+
+      <footer className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-6 text-sm text-muted-foreground">
+          <span>© {new Date().getFullYear()} CodeOrin</span>
+          <nav className="flex gap-4">
+            <Link href="/contact" className="hover:text-foreground">
+              Contact Us
+            </Link>
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy Policy
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }

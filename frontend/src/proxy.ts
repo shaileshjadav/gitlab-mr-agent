@@ -16,5 +16,6 @@ export default withAuth({
 export const config = {
   // `.+` rather than `.*` leaves "/" (the public home/sign-in page) out. apple-icon is listed because its
   // generated URL has no file extension for `.*\..*` to skip; login only redirects to "/" (next.config.ts).
-  matcher: ["/((?!api/auth|login|_next/static|_next/image|apple-icon|.*\\..*).+)"],
+  // privacy and contact are the public privacy policy and contact form.
+  matcher: ["/((?!api/auth|login|privacy|contact|_next/static|_next/image|apple-icon|.*\\..*).+)"],
 }
