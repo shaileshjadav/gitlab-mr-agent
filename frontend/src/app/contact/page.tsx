@@ -4,11 +4,13 @@ import { ArrowLeftIcon } from "lucide-react"
 
 import { ContactForm } from "@/components/contact-form"
 import { Logo } from "@/components/logo"
+import { pageMetadata } from "@/lib/metadata"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Contact Us · CodeOrin",
   description: "Questions about CodeOrin, plans or your data? Send us a message and we'll reply by email.",
-}
+  path: "/contact",
+})
 
 // Public page (left out of proxy.ts's sign-in matcher), linked from the home page footer.
 export default function ContactPage() {

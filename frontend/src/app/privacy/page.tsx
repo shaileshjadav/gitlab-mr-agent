@@ -3,11 +3,13 @@ import Link from "next/link"
 import { ArrowLeftIcon } from "lucide-react"
 
 import { Logo } from "@/components/logo"
+import { pageMetadata } from "@/lib/metadata"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy · CodeOrin",
   description: "How CodeOrin collects, uses and protects your data when it reviews your GitLab merge requests.",
-}
+  path: "/privacy",
+})
 
 const LAST_UPDATED = "23 October 2026"
 
