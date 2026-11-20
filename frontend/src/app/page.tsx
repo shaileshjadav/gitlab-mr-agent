@@ -1,22 +1,18 @@
 import type { Metadata } from "next"
+import { Unbounded } from "next/font/google"
 import Link from "next/link"
 import { redirect } from "next/navigation"
-import {
-  CodeXmlIcon,
-  FileTextIcon,
-  GitPullRequestIcon,
-  MessageSquareCodeIcon,
-  ScanSearchIcon,
-  ShieldAlertIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { cn } from "cn"
 
 import { GitLabSignIn } from "@/components/gitlab-sign-in"
+import { ReviewDemo } from "@/components/landing/review-demo"
 import { Logo } from "@/components/logo"
 import { Pricing } from "@/components/pricing"
-import { ReviewPreview } from "@/components/review-preview"
 import { pageMetadata, SITE_NAME, SITE_URL } from "@/lib/metadata"
 import { getAccessToken } from "@/lib/session"
+
+// Display face for the landing page only (headings and big numbers); the app keeps Geist.
+const display = Unbounded({ variable: "--font-unbounded", subsets: ["latin"], weight: ["500", "600"] })
 
 const DESCRIPTION =
   "CodeOrin is an AI code review agent for your code changes. It reviews every GitLab merge request with your whole codebase in context, ranks bugs and security issues by severity, and writes the MR description."
@@ -52,60 +48,40 @@ const JSON_LD = {
   ],
 }
 
-// `highlight` is appended to the title in the brand colour, like the emphasis in the hero heading
-const STEPS: { icon: LucideIcon; title: string; highlight?: string; description: string }[] = [
+const NAV = [
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#features", label: "Features" },
+  { href: "#pricing", label: "Pricing" },
+  { href: "#faq", label: "FAQ" },
+]
+
+const STEPS = [
   {
-    icon: GitPullRequestIcon,
     title: "Connect a GitLab repo",
-    description: "Sign in with GitLab and choose the projects you want CodeOrin to review.",
-  },
-  {
-    icon: ScanSearchIcon,
-    title: "CodeOrin reads the whole codebase",
-    description: "Once your repo is connected, CodeOrin indexes it, so every review understands the full context.",
-  },
-  {
-    icon: MessageSquareCodeIcon,
-    title: "Reviews every code change",
-    highlight: "automatically",
     description:
-      "On every code change, CodeOrin comments on the exact lines that need attention and generates the change description.",
+      "Sign in with GitLab and choose the projects you want CodeOrin to review. There is nothing to install in your pipeline.",
+  },
+  {
+    title: "CodeOrin reads the whole codebase",
+    description:
+      "Once a repo is connected, CodeOrin indexes it for semantic search, so every review understands the code around a change.",
+  },
+  {
+    title: "Every code change gets reviewed, automatically",
+    description:
+      "On each push to a merge request, CodeOrin comments on the exact lines that need attention and writes the change description.",
   },
 ]
 
-const FEATURES: { icon: LucideIcon; title: string; description: string }[] = [
-  {
-    icon: ScanSearchIcon,
-    title: "Repo-aware context",
-    description:
-      "Your codebase is indexed for semantic search, so every review sees the code a change touches, not just the diff.",
-  },
-  {
-    icon: MessageSquareCodeIcon,
-    title: "Inline MR comments",
-    description: "Findings are anchored to the exact file and line, right where your team already reviews.",
-  },
-  {
-    icon: ShieldAlertIcon,
-    title: "Severity you can triage",
-    description: "Bugs, security issues, breaking changes and performance concerns, each ranked low, medium or high.",
-  },
-  {
-    icon: FileTextIcon,
-    title: "MR descriptions, written",
-    description: "A structured summary of each change: what it does, database changes, and release notes.",
-  },
-  {
-    icon: GitPullRequestIcon,
-    title: "Reviews on every push",
-    description: "A webhook starts a review when an MR is opened, reopened or gets new commits. Nothing to trigger.",
-  },
-  {
-    icon: CodeXmlIcon,
-    title: "Polyglot by default",
-    description: "TypeScript, JavaScript, Python, Go, Java, PHP, Ruby, C and C++, parsed into functions and classes.",
-  },
+const LANGUAGES = ["TypeScript", "JavaScript", "Python", "Go", "Java", "PHP", "Ruby", "C", "C++"]
+
+const SEVERITIES = [
+  { label: "High", tone: "bg-red-400" },
+  { label: "Medium", tone: "bg-amber-400" },
+  { label: "Low", tone: "bg-sky-400" },
 ]
+
+const PUSH_EVENTS = ["MR opened", "MR reopened", "New commits pushed"]
 
 // Plain text answers, kept in the server HTML (native <details>, no client JS) so crawlers read them.
 // Every claim here must match the copy above, the Pricing component and the privacy page.
@@ -182,154 +158,276 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     redirect(redirectTo)
   }
 
+  // Staged hero entrance, ~100 ms apart (opt-in for motion; see .co-rise in globals.css).
+  const rise = (ms: number) => ({ style: { animationDelay: `${ms}ms` } })
+
   return (
-    <div className="relative isolate flex min-h-svh flex-1 flex-col overflow-hidden bg-background text-foreground">
+    // `dark` puts the whole landing page on the ink palette; the signed-in app keeps the cream one.
+    <div
+      className={cn(
+        display.variable,
+        "co-landing dark relative isolate flex min-h-svh flex-1 flex-col overflow-x-clip bg-background text-foreground",
+      )}
+    >
       <script
         type="application/ld+json"
         // Escaping "<" stops the JSON from closing the script tag early.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
-
-      {/* Soft brand glow behind the hero; decorative only. */}
+      <div aria-hidden className="co-grain" />
+      {/* Sage glow behind the hero demo; decorative only. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute top-0 left-1/2 -z-10 size-[42rem] -translate-x-1/2 rounded-full bg-brand/15 blur-3xl"
+        className="co-glow pointer-events-none absolute top-24 right-[-10rem] -z-10 size-[44rem] rounded-full bg-brand/20 blur-3xl"
       />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center px-4 pt-16 pb-20 sm:pt-24">
-        <section className="flex w-full max-w-2xl flex-col items-center text-center">
-          <Logo size="lg" />
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
 
-          {/* Smaller and tighter below sm so the longer tag stays on one line on phones */}
-          <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[0.65rem] tracking-wider text-muted-foreground uppercase sm:text-[0.7rem] sm:tracking-widest">
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />
-            AI Code Review Agent for your code changes
-          </p>
+      <header className="co-header sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-8 px-4">
+          <Link href="/" aria-label="CodeOrin home" className="rounded-md">
+            <Logo />
+          </Link>
+          <nav aria-label="Main" className="hidden items-center gap-1 text-sm text-muted-foreground md:flex">
+            {NAV.map(({ href, label }) => (
+              <a key={href} href={href} className="rounded-md px-3 py-2 transition-colors hover:text-foreground">
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="ml-auto">
+            <GitLabSignIn callbackUrl={redirectTo} variant="outline" className="h-10 px-4" />
+          </div>
+        </div>
+      </header>
 
-          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
-            See what your reviewers{" "}
-            <em className="font-semibold text-primary">would miss.</em>
-          </h1>
-          <p className="mt-4 max-w-md text-muted-foreground text-balance">
-            AI code review for your repository that understands your whole codebase, not just the diff.
-          </p>
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4">
+        {/* Hero: outcome-first copy on the left, the product doing its job on the right */}
+        <section className="grid items-center gap-12 pt-14 pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-16 lg:pt-24">
+          <div>
+            <p {...rise(0)} className="co-rise">
+              <span className="co-eyebrow inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 shadow-[0_0_0_1px_oklch(1_0_0/0.08)]">
+                <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+                AI code review agent for GitLab
+              </span>
+            </p>
+            <h1
+              {...rise(100)}
+              className="co-rise mt-6 font-display text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.5rem]"
+            >
+              See what your reviewers <span className="text-primary">would miss.</span>
+            </h1>
+            <p {...rise(200)} className="co-rise co-lead max-w-lg text-lg">
+              CodeOrin reviews every GitLab merge request with your whole codebase in context, ranks bugs and security
+              issues by severity, and writes the MR description, so your team reviews what matters.
+            </p>
 
-          <div id="sign-in" className="mt-8 w-full max-w-xs">
-            {error && (
-              <p
-                role="alert"
-                className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-              >
-                Sign-in failed. Please try again.
-              </p>
-            )}
-            <GitLabSignIn callbackUrl={redirectTo} />
+            <div {...rise(300)} className="co-rise mt-8 max-w-xs" id="sign-in">
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  Sign-in failed. Try again, or contact us if it keeps happening.
+                </p>
+              )}
+              <GitLabSignIn callbackUrl={redirectTo} className="h-11 w-full text-base" />
+            </div>
+
+            {/* Proof under the call to action: facts about the product, not invented metrics */}
+            <ul {...rise(400)} className="co-rise mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+              <li>Free for one project</li>
+              <li>Reviews start on every push</li>
+              <li>Comments on the exact line</li>
+            </ul>
           </div>
 
-          <ReviewPreview className="mt-14 w-full" />
+          <ReviewDemo />
         </section>
 
-        <section aria-labelledby="how-it-works-heading" className="mt-24 w-full">
-          <div className="mx-auto max-w-xl text-center">
-            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">How it works</p>
-            <h2 id="how-it-works-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        {/* How it works: the heading sticks while the three steps scroll past (stacks on phones) */}
+        <section
+          id="how-it-works"
+          aria-labelledby="how-it-works-heading"
+          className="grid gap-10 py-20 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        >
+          <div className="co-reveal lg:sticky lg:top-28 lg:self-start">
+            <p className="co-eyebrow">How it works</p>
+            <h2 id="how-it-works-heading" className="co-h2">
               From connect to review in three steps.
             </h2>
+            <p className="co-lead max-w-sm">
+              Set it up once. After that, reviews arrive on their own, on every merge request in the projects you pick.
+            </p>
           </div>
-
-          <ol className="mt-10 grid gap-4 sm:grid-cols-3">
-            {STEPS.map(({ icon: Icon, title, highlight, description }, i) => (
-              <li key={title} className="rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center justify-between">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-primary">
-                    <Icon className="size-4.5" aria-hidden />
-                  </span>
-                  <span className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">
-                    Step {i + 1}
-                  </span>
+          <ol className="grid gap-4">
+            {STEPS.map(({ title, description }, i) => (
+              <li key={title} className="co-tile co-reveal flex gap-5 sm:p-8">
+                <span aria-hidden className="font-display text-3xl font-medium text-primary tabular-nums">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3 className="text-lg">{title}</h3>
+                  <p>{description}</p>
                 </div>
-                <h3 className="mt-4 font-medium">
-                  {title}
-                  {highlight && (
-                    <>
-                      {" "}
-                      <em className="font-medium text-primary">{highlight}</em>
-                    </>
-                  )}
-                </h3>
-                <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="features-heading" className="mt-24 w-full">
-          <div className="mx-auto max-w-xl text-center">
-            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">Features</p>
-            <h2 id="features-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        {/* Features as a bento: tiles show their feature instead of an icon standing in for it */}
+        <section id="features" aria-labelledby="features-heading" className="py-20">
+          <div className="co-reveal max-w-2xl">
+            <p className="co-eyebrow">Features</p>
+            <h2 id="features-heading" className="co-h2">
               A careful reviewer on every code change.
             </h2>
           </div>
 
-          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, description }) => (
-              <li key={title} className="rounded-xl border border-border bg-card p-5">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-brand/15 text-primary">
-                  <Icon className="size-4.5" aria-hidden />
-                </span>
-                <h3 className="mt-4 font-medium">{title}</h3>
-                <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
-              </li>
-            ))}
+          <ul className="mt-10 grid gap-4 md:grid-cols-6">
+            <li className="co-tile co-reveal md:col-span-4">
+              <h3>Repo-aware context</h3>
+              <p className="max-w-md">
+                Your codebase is indexed for semantic search, so every review sees the code a change touches: the
+                functions it calls and the places that call it, not just the diff.
+              </p>
+              <div aria-hidden className="mt-6 flex flex-wrap items-center gap-2 text-xs">
+                <span className="co-chip bg-brand text-brand-foreground">getDisplayName()</span>
+                <span className="text-muted-foreground">called from</span>
+                <span className="co-chip">app/header.tsx</span>
+                <span className="co-chip">invite.service.ts</span>
+                <span className="co-chip">audit-log.ts</span>
+              </div>
+            </li>
+            <li className="co-tile co-reveal md:col-span-2">
+              <h3>Severity you can triage</h3>
+              <p>Bugs, security issues, breaking changes and performance concerns, each ranked.</p>
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {SEVERITIES.map(({ label, tone }) => (
+                  <li key={label} className="co-chip">
+                    <span aria-hidden className={cn("size-1.5 rounded-full", tone)} />
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            </li>
+            <li className="co-tile co-reveal md:col-span-2">
+              <h3>Inline MR comments</h3>
+              <p>Findings are anchored to the exact file and line, right where your team already reviews.</p>
+            </li>
+            <li className="co-tile co-reveal md:col-span-2">
+              <h3>MR descriptions, written</h3>
+              <p>A structured summary of each change: what it does, database changes, and release notes.</p>
+            </li>
+            <li className="co-tile co-reveal md:col-span-2">
+              <h3>Reviews on every push</h3>
+              <p>A webhook starts a review on each of these events. Nothing to trigger by hand.</p>
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {PUSH_EVENTS.map((event) => (
+                  <li key={event} className="co-chip">
+                    {event}
+                  </li>
+                ))}
+              </ul>
+            </li>
+            <li className="co-tile co-reveal md:col-span-6 md:flex md:items-center md:gap-10">
+              <div className="md:w-72 md:shrink-0">
+                <h3>Polyglot by default</h3>
+                <p>Parsed into functions and classes, so reviews follow real code structure.</p>
+              </div>
+              <ul className="mt-4 flex flex-wrap gap-2 md:mt-0">
+                {LANGUAGES.map((language) => (
+                  <li key={language} className="co-chip">
+                    {language}
+                  </li>
+                ))}
+              </ul>
+            </li>
           </ul>
         </section>
 
-        <section id="pricing" aria-labelledby="pricing-heading" className="mt-24 w-full scroll-mt-8">
-          <div className="mx-auto max-w-xl text-center">
-            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">Pricing</p>
-            <h2 id="pricing-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        <section id="pricing" aria-labelledby="pricing-heading" className="py-20">
+          <div className="co-reveal max-w-2xl">
+            <p className="co-eyebrow">Pricing</p>
+            <h2 id="pricing-heading" className="co-h2">
               Start free. Scale when your team does.
             </h2>
-            <p className="mt-3 text-muted-foreground text-balance">
-              Pick the plan that fits how many repositories you want reviewed.
-            </p>
+            <p className="co-lead">Move the sliders to see which plan fits how much code your team ships.</p>
           </div>
 
           <Pricing />
         </section>
 
-        <section aria-labelledby="faq-heading" className="mt-24 w-full">
-          <div className="mx-auto max-w-xl text-center">
-            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">FAQ</p>
-            <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        <section
+          id="faq"
+          aria-labelledby="faq-heading"
+          className="grid gap-10 py-20 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        >
+          <div className="co-reveal lg:sticky lg:top-28 lg:self-start">
+            <p className="co-eyebrow">FAQ</p>
+            <h2 id="faq-heading" className="co-h2">
               Questions, answered.
             </h2>
+            <p className="co-lead max-w-sm">
+              Something else on your mind?{" "}
+              <Link href="/contact" className="text-primary underline-offset-4 hover:underline">
+                Ask us directly
+              </Link>
+              .
+            </p>
           </div>
 
-          <div className="mx-auto mt-10 max-w-2xl divide-y divide-border rounded-xl border border-border bg-card">
+          <div className="co-tile co-reveal divide-y divide-border p-0">
             {FAQS.map(({ question, answer }) => (
-              <details key={question} className="group px-5 py-4">
+              <details key={question} className="co-faq group px-6 py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
                   {question}
-                  <span aria-hidden className="text-xl leading-none text-muted-foreground transition-transform group-open:rotate-45">
+                  <span
+                    aria-hidden
+                    className="text-xl leading-none text-muted-foreground transition-transform duration-200 group-open:rotate-45"
+                  >
                     +
                   </span>
                 </summary>
-                <p className="mt-2 text-sm text-muted-foreground">{answer}</p>
+                <p className="mt-3 text-sm text-pretty text-muted-foreground">{answer}</p>
               </details>
             ))}
+          </div>
+        </section>
+
+        {/* Closing band: one primary action */}
+        <section aria-labelledby="cta-heading" className="pt-10 pb-24">
+          <div className="co-tile co-reveal overflow-hidden px-6 py-14 text-center sm:px-12">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 -bottom-40 mx-auto size-[30rem] rounded-full bg-brand/25 blur-3xl"
+            />
+            <h2 id="cta-heading" className="co-h2 relative mx-auto max-w-2xl">
+              Put a careful reviewer on your next merge request.
+            </h2>
+            <p className="co-lead relative mx-auto max-w-md">
+              Connect a GitLab project in a minute. The free plan covers one project and five reviews a month.
+            </p>
+            <div className="relative mx-auto mt-8 max-w-xs">
+              <GitLabSignIn callbackUrl={redirectTo} className="h-11 w-full text-base" />
+            </div>
           </div>
         </section>
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-6 text-sm text-muted-foreground">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm text-muted-foreground">
           <span>© {new Date().getFullYear()} CodeOrin</span>
-          <nav className="flex gap-4">
-            <Link href="/contact" className="hover:text-foreground">
+          <nav aria-label="Footer" className="flex gap-2">
+            <Link href="/contact" className="rounded-md px-2 py-2 hover:text-foreground">
               Contact Us
             </Link>
-            <Link href="/privacy" className="hover:text-foreground">
+            <Link href="/privacy" className="rounded-md px-2 py-2 hover:text-foreground">
               Privacy Policy
             </Link>
           </nav>

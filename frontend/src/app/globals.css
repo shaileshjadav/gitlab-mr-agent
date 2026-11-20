@@ -12,6 +12,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
+  /* Landing page display face; --font-unbounded is set on the landing root only. */
+  --font-display: var(--font-unbounded), var(--font-geist-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -138,16 +140,200 @@
     @apply font-sans;
   }
 }
-/* Login review preview: diff lines appear, a scan passes over them, then the finding and comment land.
-   Applied only under `motion-safe:`, so with reduced motion everything is simply shown. */
-@keyframes cs-line-in {
+/* ---------- Landing page (noir direction) ----------
+   Repeated pieces live here as component classes rather than long utility strings, which keeps the page's HTML
+   (and its RSC payload, which repeats it) small next to the visible text. */
+@layer components {
+  :root:has(.co-landing) {
+    scroll-padding-top: 5rem;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .co-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--primary);
+  }
+  .co-h2 {
+    margin-top: 0.75rem;
+    /* --font-display is an inline theme token (utilities only), so plain CSS names the font variables directly */
+    font-family: var(--font-unbounded), var(--font-geist-sans);
+    font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .co-lead {
+    margin-top: 1rem;
+    color: var(--muted-foreground);
+    text-wrap: pretty;
+  }
+  /* Elevation from a white ring rather than a border: layered shadows vanish on ink. */
+  .co-tile {
+    position: relative;
+    border-radius: 1.25rem;
+    background: var(--card);
+    padding: 1.5rem;
+    box-shadow: 0 0 0 1px oklch(1 0 0 / 0.08);
+    transition-property: box-shadow, translate;
+    transition-duration: 300ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  .co-tile:hover {
+    box-shadow: 0 0 0 1px oklch(1 0 0 / 0.14);
+  }
+  .co-tile h3 {
+    font-weight: 500;
+    text-wrap: balance;
+  }
+  .co-tile p {
+    margin-top: 0.375rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+    text-wrap: pretty;
+  }
+  .co-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    background: var(--muted);
+    padding: 0.25rem 0.625rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--foreground);
+  }
+  /* Film grain over the whole page; decorative, never intercepts the pointer. */
+  .co-grain {
+    pointer-events: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* Staged hero entrance: opt-in for motion, each chunk delayed with an inline animation-delay. */
+  @media (prefers-reduced-motion: no-preference) {
+    .co-rise {
+      animation: co-rise 450ms ease-out both;
+    }
+
+    :root:has(.co-landing) {
+      scroll-behavior: smooth;
+    }
+
+    /* Tiles lift a little under a mouse; `translate` is kept separate from the reveal's `transform` so both compose. */
+    @media (hover: hover) {
+      .co-tile:hover {
+        translate: 0 -3px;
+      }
+    }
+
+    /* Short cross-fade for content that swaps in place (demo captions, plan verdict, "Fits you" badge). */
+    .co-swap {
+      animation: co-swap 300ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+
+    /* Scroll-driven motion: pure CSS, no JS. Where unsupported (e.g. Firefox today) everything simply shows. */
+    @supports (animation-timeline: view()) {
+      /* Sections and tiles rise in as they enter the viewport. */
+      .co-reveal {
+        animation: co-reveal ease-out both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 55%;
+      }
+      /* Stagger tiles in a grid: later ones finish a little later in the same scroll. */
+      .co-reveal:nth-child(2) {
+        animation-range: entry 8% entry 63%;
+      }
+      .co-reveal:nth-child(3) {
+        animation-range: entry 16% entry 71%;
+      }
+      .co-reveal:nth-child(n + 4) {
+        animation-range: entry 24% entry 79%;
+      }
+
+      /* Header goes from transparent to frosted over the first 80px of scroll. */
+      .co-header {
+        animation: co-header linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 80px;
+      }
+
+      /* Hero glow drifts slowly as the page scrolls. */
+      .co-glow {
+        animation: co-glow linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100vh;
+      }
+    }
+
+    /* FAQ answers open with a height transition instead of snapping (Chromium 131+, Safari 18.4+). */
+    @supports selector(::details-content) {
+      .co-faq {
+        interpolate-size: allow-keywords;
+      }
+      .co-faq::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition-property: block-size, content-visibility;
+        transition-duration: 300ms;
+        transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        transition-behavior: allow-discrete;
+      }
+      .co-faq[open]::details-content {
+        block-size: auto;
+      }
+    }
+    .co-faq[open] > :not(summary) {
+      animation: co-swap 350ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+  }
+}
+
+@keyframes co-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes co-swap {
   from {
     opacity: 0;
     transform: translateY(4px);
   }
 }
 
-@keyframes cs-scan {
+@keyframes co-header {
+  from {
+    background-color: transparent;
+    border-color: transparent;
+    backdrop-filter: none;
+  }
+}
+
+@keyframes co-glow {
+  to {
+    transform: translate(-6rem, 10rem) scale(1.15);
+    opacity: 0.6;
+  }
+}
+
+@keyframes co-rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    filter: blur(4px);
+  }
+}
+
+/* Review demo: the scan band sweeps the diff once; the active step's progress bar fills while it plays. */
+@keyframes co-scan {
   0% {
     top: 0;
     opacity: 0;
@@ -162,16 +348,8 @@
   }
 }
 
-@keyframes cs-flag {
+@keyframes co-fill {
   from {
-    background-color: transparent;
-    box-shadow: inset 2px 0 0 transparent;
-  }
-}
-
-@keyframes cs-comment-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    scale: 0 1;
   }
 }

@@ -12,11 +12,22 @@ function GitLabIcon(props: React.ComponentProps<"svg">) {
   )
 }
 
-export function GitLabSignIn({ callbackUrl = "/repositories" }: { callbackUrl?: string }) {
+export function GitLabSignIn({
+  callbackUrl = "/repositories",
+  className,
+  variant = "default",
+}: {
+  callbackUrl?: string
+  // Replaces the default full-width sizing, e.g. for a compact header button.
+  className?: string
+  // "outline" where another sign-in button on screen is the primary action.
+  variant?: "default" | "outline"
+}) {
   return (
     <Button
       size="lg"
-      className="h-10 w-full"
+      variant={variant}
+      className={className ?? "h-10 w-full"}
       onClick={() => signIn("gitlab", { callbackUrl })}
     >
       <GitLabIcon />
