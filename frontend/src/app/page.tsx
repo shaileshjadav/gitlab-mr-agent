@@ -107,6 +107,64 @@ const FEATURES: { icon: LucideIcon; title: string; description: string }[] = [
   },
 ]
 
+// Plain text answers, kept in the server HTML (native <details>, no client JS) so crawlers read them.
+// Every claim here must match the copy above, the Pricing component and the privacy page.
+const FAQS: { question: string; answer: React.ReactNode }[] = [
+  {
+    question: "What is CodeOrin?",
+    answer:
+      "CodeOrin is an AI code review agent for GitLab merge requests. It reads your whole repository, reviews every code change, posts comments on the exact lines that need attention, ranks each finding by severity, and writes the merge request description for you.",
+  },
+  {
+    question: "How is it different from an AI that only reads the diff?",
+    answer:
+      "When you connect a repository, CodeOrin indexes it for semantic search. During a review it pulls in the code a change touches, such as the functions it calls and the places that call it, so it can spot problems a diff alone hides: a removed null check, a changed function signature, or a caller that now breaks.",
+  },
+  {
+    question: "Which Git platform does CodeOrin support?",
+    answer:
+      "CodeOrin works with GitLab. You sign in with your GitLab account, pick the projects you want reviewed, and reviews appear as comments on your merge requests, right where your team already works.",
+  },
+  {
+    question: "When does a review run?",
+    answer:
+      "Automatically. A webhook starts a review whenever a merge request is opened, reopened or receives new commits, so there is nothing to trigger by hand and every push gets a fresh look.",
+  },
+  {
+    question: "What kinds of issues does it flag?",
+    answer:
+      "Bugs, security issues, breaking changes and performance concerns. Each finding is ranked low, medium or high severity, so your team can fix what matters first and triage the rest.",
+  },
+  {
+    question: "Which programming languages are supported?",
+    answer:
+      "TypeScript, JavaScript, Python, Go, Java, PHP, Ruby, C and C++. Code in these languages is parsed into functions and classes, so reviews reason about real code structure rather than raw lines of text.",
+  },
+  {
+    question: "What does the generated MR description include?",
+    answer:
+      "A structured summary of the change: what it does, any database changes, and release notes. It gives reviewers the context they need before reading a single line of code.",
+  },
+  {
+    question: "What happens to my code?",
+    answer: (
+      <>
+        CodeOrin uses your code only to index connected repositories and review their merge requests, posting comments
+        and descriptions back to GitLab. We do not sell your personal data or your code. Read the{" "}
+        <Link href="/privacy" className="text-primary underline-offset-4 hover:underline">
+          privacy policy
+        </Link>{" "}
+        for the details.
+      </>
+    ),
+  },
+  {
+    question: "How much does CodeOrin cost?",
+    answer:
+      "You can start free with one project and five merge request reviews per month. The Pro plan covers five projects for $20 per month, and Custom plans suit organisations with more projects or specific needs.",
+  },
+]
+
 // Where to go after sign-in. Only same-origin relative paths, so ?callbackUrl can't redirect off-site;
 // never "/" itself, since a signed-in visit here redirects and would loop.
 function safeCallbackUrl(value: string | string[] | undefined) {
@@ -238,6 +296,29 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </div>
 
           <Pricing />
+        </section>
+
+        <section aria-labelledby="faq-heading" className="mt-24 w-full">
+          <div className="mx-auto max-w-xl text-center">
+            <p className="font-mono text-[0.7rem] tracking-widest text-primary uppercase">FAQ</p>
+            <h2 id="faq-heading" className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              Questions, answered.
+            </h2>
+          </div>
+
+          <div className="mx-auto mt-10 max-w-2xl divide-y divide-border rounded-xl border border-border bg-card">
+            {FAQS.map(({ question, answer }) => (
+              <details key={question} className="group px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
+                  {question}
+                  <span aria-hidden className="text-xl leading-none text-muted-foreground transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-2 text-sm text-muted-foreground">{answer}</p>
+              </details>
+            ))}
+          </div>
         </section>
       </main>
 
